@@ -1,26 +1,30 @@
 import { useEffect, useRef } from 'react';
 
+export type LogKind =
+  'narration' | 'choice' | 'success' | 'failure' | 'danger' | 'reward' | 'system';
+
 export interface LogEntry {
   id: number;
-  kind: 'narration' | 'roll' | 'system';
+  kind: LogKind;
   text: string;
 }
 
 export function LogPanel({ entries }: { entries: readonly LogEntry[] }) {
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
 
+  // Rola só o próprio log até o fim, sem mexer na rolagem da página.
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
+    const el = box.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [entries.length]);
 
   return (
-    <div className="log" role="log" aria-live="polite">
+    <div className="log" role="log" aria-live="polite" ref={box}>
       {entries.map((entry) => (
         <p key={entry.id} className={`log-entry log-${entry.kind}`}>
           {entry.text}
         </p>
       ))}
-      <div ref={end} />
     </div>
   );
 }

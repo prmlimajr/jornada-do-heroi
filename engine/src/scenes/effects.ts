@@ -1,0 +1,62 @@
+import { maxHp } from '../character/derive';
+import { roll } from '../core/dice';
+import type { Rng } from '../core/rng';
+import type { GameEvent } from '../game/events';
+import type { GameState } from '../game/state';
+import type { Effect } from './types';
+
+/**
+ * Aplica efeitos ao estado (que já é uma cópia de trabalho dentro do `step`).
+ * Para de aplicar se o herói morrer ou a aventura terminar.
+ */
+export function applyEffects(
+  effects: readonly Effect[] | undefined,
+  state: GameState,
+  rng: Rng,
+  events: GameEvent[],
+): void {
+  for (const effect of effects ?? []) {
+    if (state.status !== 'playing') return;
+    applyEffect(effect, state, rng, events);
+  }
+}
+
+function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEvent[]): void {
+  const hero = state.character;
+  switch (effect.type) {
+    case 'setFlag':
+      state.flags[effect.flag] = effect.value ?? 1;
+      return;
+    case 'addXp':
+      state.xp += effect.amount;
+      events.push({ type: 'xp', amount: effect.amount, total: state.xp });
+      return;
+    case 'addGold':
+      state.gold = Math.max(0, state.gold + effect.amount);
+      events.push({ type: 'gold', amount: effect.amount, total: state.gold });
+      return;
+    case 'damage': {
+      const amount = Math.max(1, roll(effect.dice, rng).total);
+      hero.hp = Math.max(0, hero.hp - amount);
+      events.push({ type: 'damage', amount, hp: hero.hp, maxHp: maxHp(hero) });
+      if (hero.hp === 0) {
+        state.status = 'dead';
+        events.push({ type: 'death', name: hero.name });
+      }
+      return;
+    }
+    case 'heal': {
+      const max = maxHp(hero);
+      const wanted = effect.dice === 'full' ? max : Math.max(0, roll(effect.dice, rng).total);
+      const amount = Math.min(wanted, max - hero.hp);
+      hero.hp += amount;
+      events.push({ type: 'heal', amount, hp: hero.hp, maxHp: max });
+      return;
+    }
+    case 'endAdventure':
+      state.status = 'finished';
+      state.result = effect.result;
+      events.push({ type: 'adventureEnd', result: effect.result });
+      return;
+  }
+}

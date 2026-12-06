@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 export interface ChoiceOption {
   id: string;
   label: string;
+  /** Detalhe mostrado ao lado, ex.: "Atletismo +6, CD 15". */
+  detail?: string;
   disabled?: boolean;
 }
 
@@ -18,6 +20,7 @@ export function ChoicePanel({ choices, onChoose }: Props) {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
         return;
       }
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       const index = Number(event.key) - 1;
       const choice = choices[index];
       if (choice && !choice.disabled) onChoose(choice.id);
@@ -32,6 +35,7 @@ export function ChoicePanel({ choices, onChoose }: Props) {
         <li key={choice.id}>
           <button type="button" disabled={choice.disabled} onClick={() => onChoose(choice.id)}>
             <span className="choice-key">{i + 1}</span> {choice.label}
+            {choice.detail && <span className="choice-detail">{choice.detail}</span>}
           </button>
         </li>
       ))}

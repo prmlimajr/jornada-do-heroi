@@ -1,17 +1,110 @@
-/** Ficha do personagem. Placeholder até a fase 1 (criação de personagem). */
-export function CharacterSheet() {
+import {
+  ATTRIBUTES,
+  ATTRIBUTE_INFO,
+  SKILLS,
+  deriveStats,
+  formatModifier,
+  getClass,
+  getRace,
+} from '@jornada/engine';
+import type { Character } from '@jornada/engine';
+
+interface Props {
+  character: Character | null;
+  /** Ficha provisória, mostrada durante a criação. */
+  preview?: boolean;
+  xp?: number;
+  gold?: number;
+}
+
+export function CharacterSheet({ character, preview = false, xp, gold }: Props) {
+  if (!character) {
+    return (
+      <aside className="sheet" aria-label="Ficha do personagem">
+        <h2>Ficha</h2>
+        <p className="muted">Escolha raça e classe para ver a ficha.</p>
+      </aside>
+    );
+  }
+
+  const race = getRace(character.raceId);
+  const cls = getClass(character.classId);
+  const stats = deriveStats(character);
+  const hp = preview ? stats.maxHp : character.hp;
+  const mp = preview ? stats.maxMp : character.mp;
+
   return (
     <aside className="sheet" aria-label="Ficha do personagem">
-      <h2>Ficha</h2>
-      <p className="muted">Nenhum herói criado ainda.</p>
+      <h2>{character.name.trim() || 'Herói sem nome'}</h2>
+      <p className="muted">
+        {race?.name} · {cls?.name} · nível {character.level}
+        {preview && ' (prévia)'}
+      </p>
+
       <dl className="stats">
         <dt>PV</dt>
-        <dd>—</dd>
+        <dd className={hp <= stats.maxHp / 4 ? 'low' : ''}>
+          {hp} / {stats.maxHp}
+        </dd>
         <dt>PM</dt>
-        <dd>—</dd>
+        <dd>
+          {mp} / {stats.maxMp}
+        </dd>
         <dt>Defesa</dt>
-        <dd>—</dd>
+        <dd>{stats.defense}</dd>
+        {xp !== undefined && (
+          <>
+            <dt>XP</dt>
+            <dd>{xp}</dd>
+          </>
+        )}
+        {gold !== undefined && (
+          <>
+            <dt>Ouro</dt>
+            <dd>{gold}</dd>
+          </>
+        )}
       </dl>
+
+      <h3>Atributos</h3>
+      <ul className="attr-grid">
+        {ATTRIBUTES.map((id) => (
+          <li key={id} title={ATTRIBUTE_INFO[id].name}>
+            <span>{ATTRIBUTE_INFO[id].abbr}</span>
+            <strong>{formatModifier(stats.attributes[id])}</strong>
+          </li>
+        ))}
+      </ul>
+
+      <h3>Perícias treinadas</h3>
+      {character.trainedSkills.length === 0 ? (
+        <p className="muted">Nenhuma ainda.</p>
+      ) : (
+        <ul className="skill-list">
+          {character.trainedSkills.map((id) => (
+            <li key={id}>
+              <span>{SKILLS[id].name}</span>
+              <strong>{formatModifier(stats.skills[id])}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3>Habilidades</h3>
+      <ul className="ability-list">
+        {race?.traits.map((t) => (
+          <li key={t.id} title={t.description}>
+            {t.name}
+          </li>
+        ))}
+        {cls?.features
+          .filter((f) => f.level <= character.level)
+          .map((f) => (
+            <li key={f.id} title={f.description}>
+              {f.name}
+            </li>
+          ))}
+      </ul>
     </aside>
   );
 }

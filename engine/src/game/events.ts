@@ -46,8 +46,24 @@ export type GameEvent =
       targetMaxHp: number;
     }
   | { type: 'enemyDown'; name: string }
+  /** Item ganho, perdido, deixado para trás (sem espaço) ou usado. */
+  | {
+      type: 'item';
+      change: 'gain' | 'lose' | 'leftBehind' | 'use';
+      /** "a poção de cura", "2 rações de viagem". */
+      item: string;
+    }
+  /** Equipou ou guardou um item. */
+  | { type: 'equip'; item: string; equipped: boolean }
   | { type: 'discovery'; text: string }
   | { type: 'combatEnd'; result: 'victory' | 'fled' };
+
+const ITEM_TEXT: Record<'gain' | 'lose' | 'leftBehind' | 'use', (item: string) => string> = {
+  gain: (item) => `Você pega ${item}.`,
+  lose: (item) => `Você perde ${item}.`,
+  leftBehind: (item) => `Sem espaço na mochila, você deixa ${item} para trás.`,
+  use: (item) => `Você usa ${item}.`,
+};
 
 const signed = (n: number) => (n < 0 ? `− ${-n}` : `+ ${n}`);
 
@@ -100,6 +116,10 @@ export function describeEvent(event: GameEvent): string {
       return `${capitalize(event.name)} está fora de combate.`;
     case 'discovery':
       return event.text;
+    case 'item':
+      return ITEM_TEXT[event.change](event.item);
+    case 'equip':
+      return event.equipped ? `Você equipa ${event.item}.` : `Você guarda ${event.item}.`;
     case 'combatEnd':
       return event.result === 'victory' ? 'Vitória no combate!' : 'Você escapa do combate.';
   }

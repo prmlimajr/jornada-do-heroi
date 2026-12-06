@@ -2,7 +2,8 @@ import { getClass } from '../content/classes';
 import { getRace } from '../content/races';
 import { emptyAttributes, isAttributeId } from './attributes';
 import type { AttributeId, Attributes } from './attributes';
-import { extraSkillCount, maxHp, maxMp } from './derive';
+import { startingGear } from '../items/inventory';
+import { extraSkillCount, maxHp, maxMp, requireClass } from './derive';
 import { validatePointBuy } from './pointBuy';
 import { SKILLS, isSkillId, type SkillId } from './skills';
 import type { Character } from './types';
@@ -120,6 +121,7 @@ function buildCharacter(draft: CharacterDraft): Character {
     baseAttributes: { ...draft.baseAttributes },
     raceAttributeChoices: [...draft.raceAttributeChoices],
     trainedSkills: draftTrainedSkills(draft),
+    ...startingGear(requireClass(draft.classId)),
   };
   return { name: draft.name.trim(), ...build, hp: maxHp(build), mp: maxMp(build) };
 }

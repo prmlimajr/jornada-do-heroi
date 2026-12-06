@@ -1,4 +1,5 @@
 import { getClass } from '../content/classes';
+import { isArmor, isShield, requireItem } from '../content/items';
 import { getRace } from '../content/races';
 import { addAttributes, type Attributes } from './attributes';
 import { SKILLS, SKILL_IDS, TRAINED_BONUS, type SkillId } from './skills';
@@ -7,8 +8,17 @@ import type { Character, CharacterClass, DerivedStats, Race, TraitEffect } from 
 /** O mínimo de um personagem necessário para calcular os derivados. */
 export type CharacterBuild = Pick<
   Character,
-  'raceId' | 'classId' | 'level' | 'baseAttributes' | 'raceAttributeChoices' | 'trainedSkills'
+  | 'raceId'
+  | 'classId'
+  | 'level'
+  | 'baseAttributes'
+  | 'raceAttributeChoices'
+  | 'trainedSkills'
+  | 'equipment'
 >;
+
+/** Perícias afetadas pela penalidade de armadura e escudo. */
+export const ARMOR_PENALTY_SKILLS: readonly SkillId[] = ['acrobacia', 'furtividade', 'ladinagem'];
 
 export function requireRace(id: string): Race {
   const race = getRace(id);
@@ -63,19 +73,37 @@ export function maxMp(c: CharacterBuild): number {
   return mp;
 }
 
-/** Defesa = 10 + Des + armadura (por enquanto, a armadura inicial da classe). */
-export function defense(c: CharacterBuild, attributes = finalAttributes(c)): number {
-  return 10 + attributes.des + (requireClass(c.classId).startingArmor?.defense ?? 0);
+function wornArmor(c: CharacterBuild) {
+  const armor = c.equipment.armor ? requireItem(c.equipment.armor) : null;
+  const shield = c.equipment.shield ? requireItem(c.equipment.shield) : null;
+  return {
+    armor: armor && isArmor(armor) ? armor : null,
+    shield: shield && isShield(shield) ? shield : null,
+  };
 }
 
-/** Bônus de perícia = ½ nível + atributo + 2 se treinada. */
+/** Defesa = 10 + Des (não com armadura pesada) + armadura + escudo. */
+export function defense(c: CharacterBuild, attributes = finalAttributes(c)): number {
+  const { armor, shield } = wornArmor(c);
+  const dex = armor?.heavy ? 0 : attributes.des;
+  return 10 + dex + (armor?.defense ?? 0) + (shield?.defense ?? 0);
+}
+
+/** Penalidade de armadura + escudo (valor positivo, subtraído das perícias afetadas). */
+export function armorPenalty(c: CharacterBuild): number {
+  const { armor, shield } = wornArmor(c);
+  return (armor?.penalty ?? 0) + (shield?.penalty ?? 0);
+}
+
+/** Bônus de perícia = ½ nível + atributo + 2 se treinada − penalidade de armadura (se couber). */
 export function skillBonus(
   c: CharacterBuild,
   skill: SkillId,
   attributes = finalAttributes(c),
 ): number {
   const trained = c.trainedSkills.includes(skill) ? TRAINED_BONUS : 0;
-  return Math.floor(c.level / 2) + attributes[SKILLS[skill].attribute] + trained;
+  const penalty = ARMOR_PENALTY_SKILLS.includes(skill) ? armorPenalty(c) : 0;
+  return Math.floor(c.level / 2) + attributes[SKILLS[skill].attribute] + trained - penalty;
 }
 
 export function deriveStats(c: CharacterBuild): DerivedStats {

@@ -10,6 +10,7 @@ const hero: CharacterBuild = {
   baseAttributes: { for: 3, des: 2, con: 2, int: -1, sab: 1, car: 2 },
   raceAttributeChoices: [],
   trainedSkills: ['luta'],
+  equipment: { melee: null, ranged: null, armor: null, shield: null },
 };
 
 describe('skillCheck', () => {

@@ -8,8 +8,14 @@ export const guerreiro: CharacterClass = {
     'na linha de frente, aguentando o golpe que derrubaria qualquer um.',
   keyAttribute: 'for',
   hp: { initial: 20, perLevel: 5 },
-  startingArmor: { name: 'camisão de cota', defense: 4 },
-  startingWeapons: { melee: 'espada-longa', ranged: 'azagaia' },
+  proficiencies: ['simples', 'marcial', 'leve', 'pesada', 'escudo'],
+  startingItems: [
+    { itemId: 'espada-longa', equip: true },
+    { itemId: 'azagaia', equip: true },
+    { itemId: 'camisao-de-cota', equip: true },
+    { itemId: 'pocao-de-cura' },
+    { itemId: 'racao', qty: 2 },
+  ],
   mpPerLevel: 3,
   skills: {
     fixed: ['luta', 'fortitude'],

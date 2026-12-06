@@ -9,8 +9,9 @@
  *   npm run sim -- --nivel 3            # heróis de outro nível
  *   npm run sim -- --fuga 0.25          # herói foge abaixo de 25% dos PV
  *
- * No fim, simula a Cripta do Moinho inteira pelo caminho com os 3 combates seguidos
- * (porão → ossuário → câmara), sem descanso entre eles.
+ * No fim, simula a Cripta do Moinho inteira com os 3 combates seguidos (porão → ossuário →
+ * câmara): sem descanso, descansando antes do chefe, e explorando tudo e equipando o que acha
+ * (escudo do ninho, maça do ossuário). Nos combates, a política bebe poções com PV baixos.
  */
 import { parseArgs } from 'node:util';
 import {
@@ -27,6 +28,7 @@ import {
   type GameState,
   type Scene,
   availableActions,
+  allActions,
   simpleCombatPolicy,
 } from '../src/index';
 
@@ -208,11 +210,37 @@ const PATHS: Record<string, string[]> = {
     'camara',
     'golpear',
   ],
+  'explorando e equipando o que acha': [
+    'procurar-entrada',
+    'porao',
+    'lutar',
+    'ninho',
+    'equip:escudo-leve',
+    'passagem',
+    'nichos',
+    'ossuario',
+    'amuleto',
+    'equip:maca',
+    'voltar',
+    'sair',
+    'acampar',
+    'porao',
+    'passagem',
+    'folego',
+    'camara',
+    'golpear',
+  ],
 };
 
 function runDungeon(hero: Character, seed: number, path: string[]): GameState {
   let { state } = newGame(hero, `cripta-${seed}`);
   for (const choiceId of path) {
+    if (choiceId.startsWith('equip:')) {
+      // Equipa se a classe souber usar; senão segue em frente.
+      const action = allActions(state).find((a) => a.id === `item:${choiceId}` && !a.locked);
+      if (action) state = step(state, action.action).state;
+      continue;
+    }
     const scene = state.sceneId;
     for (let i = 0; i < 30 && state.status === 'playing'; i++) {
       const available = availableActions(state).some((a) => a.id === choiceId && !a.locked);

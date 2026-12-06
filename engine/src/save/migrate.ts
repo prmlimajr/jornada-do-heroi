@@ -1,4 +1,5 @@
 import { getClass } from '../content/classes';
+import { getItem } from '../content/items';
 import { getMonster } from '../content/monsters';
 import { getRace } from '../content/races';
 import { getScene } from '../content/scenes';
@@ -16,7 +17,49 @@ export type Migration = (data: Record<string, unknown>) => Record<string, unknow
  * Ao mudar o formato do GameState: incremente SAVE_VERSION (game/state.ts), adicione a
  * migração aqui e um teste em migrate.test.ts.
  */
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [
+  // 1 → 2 (fase 5): inventário e equipamento. Os kits ficam congelados aqui, como eram na fase 5.
+  (data) => {
+    const kits: Record<string, { items: [string, number][]; equip: Record<string, string> }> = {
+      guerreiro: {
+        items: [
+          ['espada-longa', 1],
+          ['azagaia', 1],
+          ['camisao-de-cota', 1],
+          ['pocao-de-cura', 1],
+          ['racao', 2],
+        ],
+        equip: { melee: 'espada-longa', ranged: 'azagaia', armor: 'camisao-de-cota' },
+      },
+      ladino: {
+        items: [
+          ['espada-curta', 1],
+          ['arco-curto', 1],
+          ['couro-batido', 1],
+          ['adaga', 1],
+          ['pocao-de-cura', 1],
+          ['racao', 2],
+        ],
+        equip: { melee: 'espada-curta', ranged: 'arco-curto', armor: 'couro-batido' },
+      },
+      arcanista: {
+        items: [
+          ['bordao', 1],
+          ['besta-leve', 1],
+          ['pocao-de-cura', 1],
+          ['tonico-arcano', 1],
+          ['racao', 2],
+        ],
+        equip: { melee: 'bordao', ranged: 'besta-leve' },
+      },
+    };
+    const character = { ...(data.character as Record<string, unknown>) };
+    const kit = kits[String(character.classId)] ?? { items: [], equip: {} };
+    character.inventory = kit.items.map(([itemId, qty]) => ({ itemId, qty }));
+    character.equipment = { melee: null, ranged: null, armor: null, shield: null, ...kit.equip };
+    return { ...data, character };
+  },
+];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -65,6 +108,8 @@ function checkShape(d: Record<string, unknown>): void {
   if (!isObject(c.baseAttributes)) fail('character.baseAttributes');
   if (!Array.isArray(c.trainedSkills)) fail('character.trainedSkills');
   if (!Array.isArray(c.raceAttributeChoices)) fail('character.raceAttributeChoices');
+  if (!Array.isArray(c.inventory)) fail('character.inventory');
+  if (!isObject(c.equipment)) fail('character.equipment');
   if (!isObject(d.rng) || typeof d.rng.s !== 'number') fail('rng');
   for (const key of ['adventureId', 'sceneId', 'status'] as const) {
     if (typeof d[key] !== 'string') fail(key);
@@ -91,6 +136,9 @@ export function checkContent(state: GameState): string[] {
     problems.push(`Classe "${state.character.classId}" não existe mais.`);
   }
   if (!getScene(state.sceneId)) problems.push(`Cena "${state.sceneId}" não existe mais.`);
+  for (const { itemId } of state.character.inventory) {
+    if (!getItem(itemId)) problems.push(`Item "${itemId}" não existe mais.`);
+  }
   for (const enemy of state.combat?.enemies ?? []) {
     if (!getMonster(enemy.monsterId))
       problems.push(`Monstro "${enemy.monsterId}" não existe mais.`);

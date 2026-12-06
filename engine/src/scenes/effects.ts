@@ -3,6 +3,8 @@ import { roll } from '../core/dice';
 import type { Rng } from '../core/rng';
 import type { GameEvent } from '../game/events';
 import type { GameState } from '../game/state';
+import { addItems, removeItems } from '../items/inventory';
+import { rollLootEffect } from '../items/loot';
 import type { Effect } from './types';
 
 /**
@@ -63,6 +65,15 @@ function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEve
       events.push({ type: 'mp', amount, mp: hero.mp, maxMp: max });
       return;
     }
+    case 'addItem':
+      addItems(hero, effect.itemId, effect.qty ?? 1, events);
+      return;
+    case 'removeItem':
+      removeItems(hero, effect.itemId, effect.qty ?? 1, events);
+      return;
+    case 'rollLoot':
+      rollLootEffect(effect.table, effect.times ?? 1, state, rng, events);
+      return;
     case 'endAdventure':
       state.status = 'finished';
       state.result = effect.result;

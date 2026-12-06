@@ -8,8 +8,15 @@ export const ladino: CharacterClass = {
     'encontra o ponto fraco de qualquer inimigo antes que ele perceba o perigo.',
   keyAttribute: 'des',
   hp: { initial: 12, perLevel: 3 },
-  startingArmor: { name: 'couro batido', defense: 3 },
-  startingWeapons: { melee: 'espada-curta', ranged: 'arco-curto' },
+  proficiencies: ['simples', 'marcial', 'leve'],
+  startingItems: [
+    { itemId: 'espada-curta', equip: true },
+    { itemId: 'arco-curto', equip: true },
+    { itemId: 'couro-batido', equip: true },
+    { itemId: 'adaga' },
+    { itemId: 'pocao-de-cura' },
+    { itemId: 'racao', qty: 2 },
+  ],
   mpPerLevel: 4,
   skills: {
     fixed: ['ladinagem', 'reflexos'],

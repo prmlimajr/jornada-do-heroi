@@ -8,8 +8,14 @@ export const arcanista: CharacterClass = {
     'a realidade com palavras e gestos: fogo, gelo e relâmpago obedecem à sua vontade.',
   keyAttribute: 'int',
   hp: { initial: 8, perLevel: 2 },
-  startingArmor: null,
-  startingWeapons: { melee: 'bordao', ranged: 'besta-leve' },
+  proficiencies: ['simples'],
+  startingItems: [
+    { itemId: 'bordao', equip: true },
+    { itemId: 'besta-leve', equip: true },
+    { itemId: 'pocao-de-cura' },
+    { itemId: 'tonico-arcano' },
+    { itemId: 'racao', qty: 2 },
+  ],
   spells: ['raio-arcano'],
   mpPerLevel: 6,
   skills: {

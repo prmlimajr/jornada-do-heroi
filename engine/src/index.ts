@@ -32,6 +32,7 @@ export {
   maxHp,
   maxMp,
   defense,
+  armorPenalty,
   skillBonus,
   extraSkillCount,
 } from './character/derive';
@@ -84,6 +85,7 @@ export {
   step,
   availableChoices,
   availableActions,
+  allActions,
   sceneText,
   InvalidActionError,
 } from './game/step';
@@ -113,7 +115,34 @@ export {
   label as combatantLabel,
 } from './combat/attack';
 export { MONSTERS, getMonster } from './content/monsters';
-export { WEAPONS, getWeapon } from './content/weapons';
+export { UNARMED } from './combat/attack';
+
+// Itens
+export { ITEMS, getItem, isWeapon, isArmor, isShield, isConsumable } from './content/items';
+export { LOOT_TABLES, getLootTable } from './content/tables/loot';
+export type { LootTable, LootEntry } from './content/tables/loot';
+export {
+  ITEM_CATEGORIES,
+  ITEM_CATEGORY_NAMES,
+  EQUIPMENT_SLOTS,
+  EQUIPMENT_SLOT_NAMES,
+  PROFICIENCY_NAMES,
+} from './items/types';
+export type {
+  Item,
+  ItemCategory,
+  ItemStack,
+  Equipment,
+  EquipmentSlot,
+  Proficiency,
+  WeaponItem,
+  ArmorItem,
+  ShieldItem,
+  ConsumableItem,
+} from './items/types';
+export { carryCapacity, usedSlots, itemCount, itemLabel, startingGear } from './items/inventory';
+export { inventoryView, inventoryActions } from './items/actions';
+export type { InventoryView, InventoryEntry } from './items/actions';
 
 // Save
 export type { Backup, LogLine, Profile, RunRecord, RunSummary } from './save/types';

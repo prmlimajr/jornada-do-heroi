@@ -1,5 +1,6 @@
 import { maxHp } from '../character/derive';
 import { parseDice } from '../core/dice';
+import { isConsumable, requireItem } from '../content/items';
 import type { GameState, PlayerAction } from '../game/state';
 import {
   RANGED_IN_MELEE_PENALTY,
@@ -50,6 +51,7 @@ export function expectedDamage(
   const combat = requireCombat(state);
   const hero = state.character;
   const weapon = heroWeapon(hero, kind);
+  if (!weapon) return 0;
   const engaged = combat.enemies.some((e) => !isDown(e) && e.distance === 'perto');
   const penalty = kind === 'ranged' && engaged ? RANGED_IN_MELEE_PENALTY : 0;
   const bonus = heroAttackBonus(hero, weapon) - penalty + (special ? SPECIAL_ATTACK_BONUS : 0);
@@ -62,6 +64,8 @@ export function expectedDamage(
 export interface CombatPolicyOptions {
   /** Foge quando os PV caem abaixo desta fração dos PV máximos (0 = nunca foge). */
   fleeBelow?: number;
+  /** Bebe uma poção de cura quando os PV caem a esta fração (padrão 0,5). */
+  healBelow?: number;
 }
 
 interface Candidate {
@@ -89,6 +93,22 @@ export function simpleCombatPolicy(
   );
   if (unexamined) return { type: 'examine', targetId: unexamined.id };
 
+  // Poção quando os PV estão baixos; tônico quando faltam PM para a magia.
+  const usable = (effect: 'heal' | 'restoreMp') =>
+    hero.inventory.find((s) => {
+      const item = requireItem(s.itemId);
+      return isConsumable(item) && item.combat && item.effects.some((e) => e.type === effect);
+    });
+  const potion = usable('heal');
+  if (potion && hero.hp <= maxHp(hero) * (options.healBelow ?? 0.5)) {
+    return { type: 'useItem', itemId: potion.itemId };
+  }
+  const spells = heroSpells(hero);
+  const tonic = usable('restoreMp');
+  if (tonic && spells.length > 0 && spells.every((s) => hero.mp < s.cost)) {
+    return { type: 'useItem', itemId: tonic.itemId };
+  }
+
   if (options.fleeBelow && combat.spec.canFlee !== false) {
     if (hero.hp < maxHp(hero) * options.fleeBelow) return { type: 'flee' };
   }
@@ -99,8 +119,9 @@ export function simpleCombatPolicy(
     const weight = (priority.has(target.id) ? 2 : 1) * (target.hp <= 3 ? 1.2 : 1);
     const defense = requireMonster(target.monsterId).defense;
 
-    const kinds: ('melee' | 'ranged')[] =
-      target.distance === 'perto' ? ['melee', 'ranged'] : ['ranged'];
+    const kinds = (
+      target.distance === 'perto' ? (['melee', 'ranged'] as const) : (['ranged'] as const)
+    ).filter((kind) => heroWeapon(hero, kind));
     for (const kind of kinds) {
       candidates.push({
         action: { type: 'attack', targetId: target.id, weapon: kind },

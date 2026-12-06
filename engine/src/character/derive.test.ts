@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { getClass } from '../content/classes';
+import { startingGear } from '../items/inventory';
 import { deriveStats, maxHp, maxMp, type CharacterBuild } from './derive';
 
 const base = { for: 3, des: 2, con: 2, int: -1, sab: 1, car: 2 };
@@ -11,6 +13,8 @@ function build(overrides: Partial<CharacterBuild>): CharacterBuild {
     baseAttributes: base,
     raceAttributeChoices: [],
     trainedSkills: [],
+    equipment: startingGear(getClass(overrides.classId ?? 'guerreiro') ?? getClass('guerreiro')!)
+      .equipment,
     ...overrides,
   };
 }

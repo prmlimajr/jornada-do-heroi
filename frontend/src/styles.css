@@ -777,3 +777,123 @@ body {
   border-color: var(--danger);
   color: var(--danger);
 }
+
+/* Barra lateral com abas (ficha e inventário) */
+.side-panel {
+  padding-top: 0.5rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.75rem;
+}
+
+.tabs button {
+  flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.5rem 0.25rem;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tabs button.active {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.equip-summary {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Inventário */
+.inv-load {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.inv-load.low {
+  color: var(--danger);
+}
+
+.inv-note {
+  font-size: 0.85rem;
+  margin: 0 0 0.5rem;
+}
+
+.equip-list {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.equip-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.equip-list dt {
+  color: var(--muted);
+}
+
+.equip-list dd {
+  margin: 0;
+  text-align: right;
+}
+
+.inv-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.inv-item {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.inv-item:last-child {
+  border-bottom: none;
+}
+
+.inv-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.inv-name {
+  cursor: help;
+}
+
+.inv-tag {
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  padding: 0 0.3rem;
+}
+
+.inv-stats {
+  font-size: 0.8rem;
+}
+
+.inv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.btn-tiny {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+}

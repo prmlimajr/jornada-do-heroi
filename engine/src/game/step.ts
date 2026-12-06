@@ -10,6 +10,9 @@ import type { Choice, Outcome, Scene, SceneLookup } from '../scenes/types';
 import { heroAction, requireMonster, startCombat, type CombatStatus } from '../combat/combat';
 import { combatActions, type ActionView } from '../combat/actions';
 import { formatModifier } from '../character/attributes';
+import { inventoryActions } from '../items/actions';
+import { combatLoot } from '../items/loot';
+import { isItemAction, itemAction } from '../items/use';
 import { SKILLS } from '../character/skills';
 import type { GameEvent } from './events';
 import { SAVE_VERSION, type GameState, type PlayerAction } from './state';
@@ -159,16 +162,18 @@ function finishCombatIfOver(
   if (status === 'victory') {
     state.stats.combatsWon += 1;
     const xp = combat.enemies.reduce((sum, e) => sum + requireMonster(e.monsterId).xp, 0);
+    // Texto e efeitos da vitória, depois o loot, e só então a cena seguinte.
+    const { next: nextScene, ...victory } = combat.spec.victory;
     resolveOutcome(
-      {
-        ...combat.spec.victory,
-        effects: [{ type: 'addXp', amount: xp }, ...(combat.spec.victory.effects ?? [])],
-      },
+      { ...victory, effects: [{ type: 'addXp', amount: xp }, ...(victory.effects ?? [])] },
       state,
       rng,
       events,
       lookup,
     );
+    if (state.status !== 'playing' || state.combat) return;
+    combatLoot(combat.enemies, state, rng, events);
+    if (nextScene) enterScene(nextScene, state, rng, events, lookup);
   } else {
     resolveOutcome(combat.spec.fled ?? {}, state, rng, events, lookup);
   }
@@ -192,6 +197,11 @@ function sceneActions(state: GameState, lookup: SceneLookup): ActionView[] {
 export function availableActions(state: GameState, lookup: SceneLookup = getScene): ActionView[] {
   if (state.status !== 'playing') return [];
   return state.combat ? combatActions(state) : sceneActions(state, lookup);
+}
+
+/** Ações de inventário + escolhas/combate: tudo o que a UI pode mandar agora. */
+export function allActions(state: GameState, lookup: SceneLookup = getScene): ActionView[] {
+  return [...availableActions(state, lookup), ...inventoryActions(state)];
 }
 
 /** Aplica uma ação do jogador e devolve o novo estado + o que aconteceu. Não altera `state`. */
@@ -218,6 +228,12 @@ export function step(
       throw new InvalidActionError((error as Error).message);
     }
     finishCombatIfOver(status, next, rng, events, lookup);
+  } else if (isItemAction(action)) {
+    try {
+      itemAction(action, next, rng, events);
+    } catch (error) {
+      throw new InvalidActionError((error as Error).message);
+    }
   } else {
     if (action.type !== 'choose') {
       throw new InvalidActionError('Não há combate em andamento.');

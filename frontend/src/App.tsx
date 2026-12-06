@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { previewCharacter } from '@jornada/engine';
 import { CharacterSheet } from './components/CharacterSheet';
+import { SidePanel } from './components/SidePanel';
 import { GameView } from './components/GameView';
 import { HomeScreen } from './components/HomeScreen';
 import { CharacterCreation } from './creation/CharacterCreation';
@@ -62,7 +63,7 @@ export function App() {
             )}
           </section>
           {screen === 'playing' && game ? (
-            <CharacterSheet character={game.character} xp={game.xp} gold={game.gold} />
+            <SidePanel game={game} />
           ) : (
             <CharacterSheet character={previewCharacter(draft)} preview />
           )}

@@ -1,5 +1,6 @@
 import type { AttributeId, Attributes } from './attributes';
 import type { SkillId } from './skills';
+import type { Equipment, ItemStack, Proficiency, StartingItem } from '../items/types';
 
 /** Efeitos mecânicos de traços raciais. Novos tipos entram aqui e em derive.ts. */
 export type TraitEffect =
@@ -42,10 +43,10 @@ export interface CharacterClass {
   /** Atributo principal, usado como sugestão na criação. */
   keyAttribute: AttributeId;
   hp: { initial: number; perLevel: number };
-  /** Armas iniciais (ids de content/weapons). Viram itens na fase 5. */
-  startingWeapons: { melee: string; ranged: string };
-  /** Armadura inicial. Vira item na fase 5. */
-  startingArmor: { name: string; defense: number } | null;
+  /** Armas e armaduras que a classe sabe usar. */
+  proficiencies: Proficiency[];
+  /** Kit inicial (ids de content/items); `equip` já vem equipado. */
+  startingItems: StartingItem[];
   /** Magias conhecidas desde o nível 1 (ids de content/spells). */
   spells?: string[];
   mpPerLevel: number;
@@ -68,6 +69,8 @@ export interface Character {
   trainedSkills: SkillId[];
   hp: number;
   mp: number;
+  inventory: ItemStack[];
+  equipment: Equipment;
 }
 
 export interface DerivedStats {

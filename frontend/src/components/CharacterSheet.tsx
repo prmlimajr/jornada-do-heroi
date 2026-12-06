@@ -1,10 +1,12 @@
 import {
   ATTRIBUTES,
   ATTRIBUTE_INFO,
+  EQUIPMENT_SLOTS,
   SKILLS,
   deriveStats,
   formatModifier,
   getClass,
+  getItem,
   getRace,
 } from '@jornada/engine';
 import type { Character } from '@jornada/engine';
@@ -15,9 +17,12 @@ interface Props {
   preview?: boolean;
   xp?: number;
   gold?: number;
+  /** Dentro de outro painel (as abas do jogo): sem a moldura própria. */
+  embedded?: boolean;
 }
 
-export function CharacterSheet({ character, preview = false, xp, gold }: Props) {
+export function CharacterSheet({ character, preview = false, xp, gold, embedded = false }: Props) {
+  const Frame = embedded ? 'div' : 'aside';
   if (!character) {
     return (
       <aside className="sheet" aria-label="Ficha do personagem">
@@ -33,8 +38,12 @@ export function CharacterSheet({ character, preview = false, xp, gold }: Props) 
   const hp = preview ? stats.maxHp : character.hp;
   const mp = preview ? stats.maxMp : character.mp;
 
+  const equipped = EQUIPMENT_SLOTS.map((slot) => character.equipment[slot])
+    .filter((id): id is string => id !== null)
+    .map((id) => getItem(id)?.name ?? id);
+
   return (
-    <aside className="sheet" aria-label="Ficha do personagem">
+    <Frame className={embedded ? 'sheet-body' : 'sheet'} aria-label="Ficha do personagem">
       <h2>{character.name.trim() || 'Herói sem nome'}</h2>
       <p className="muted">
         {race?.name} · {cls?.name} · nível {character.level}
@@ -90,6 +99,9 @@ export function CharacterSheet({ character, preview = false, xp, gold }: Props) 
         </ul>
       )}
 
+      <h3>Equipamento</h3>
+      <p className="equip-summary">{equipped.length ? equipped.join(', ') : 'Nenhum.'}</p>
+
       <h3>Habilidades</h3>
       <ul className="ability-list">
         {race?.traits.map((t) => (
@@ -105,6 +117,6 @@ export function CharacterSheet({ character, preview = false, xp, gold }: Props) 
             </li>
           ))}
       </ul>
-    </aside>
+    </Frame>
   );
 }

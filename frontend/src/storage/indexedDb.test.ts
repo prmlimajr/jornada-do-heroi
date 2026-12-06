@@ -2,9 +2,11 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import {
   createBackup,
+  getClass,
   makeRunRecord,
   newGame,
   newProfile,
+  startingGear,
   step,
   summarizeRun,
   type Character,
@@ -22,6 +24,7 @@ const hero: Character = {
   trainedSkills: ['luta', 'fortitude', 'atletismo', 'percepcao'],
   hp: 31,
   mp: 3,
+  ...startingGear(getClass('guerreiro')!),
 };
 
 let dbCounter = 0;

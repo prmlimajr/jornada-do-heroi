@@ -6,6 +6,7 @@ import { getSpell } from '../content/spells';
 import { capitalize, type GameEvent } from '../game/events';
 import type { CombatState, GameState, PlayerAction } from '../game/state';
 import type { CombatSpec } from '../scenes/types';
+import { useItem } from '../items/use';
 import {
   DEFEND_BONUS,
   RANGED_IN_MELEE_PENALTY,
@@ -208,6 +209,14 @@ export function heroAction(
     case 'flee':
       if (tryFlee(state, rng, events)) return 'fled';
       break;
+    case 'useItem':
+      useItem(state, action.itemId, rng, events);
+      if (state.status === 'dead') return 'dead';
+      break;
+    case 'equip':
+    case 'unequip':
+    case 'drop':
+      throw new Error('Não dá para mexer no equipamento durante o combate.');
     case 'choose':
       throw new Error('Escolhas de cena não valem durante o combate.');
   }
@@ -320,6 +329,7 @@ function weaponAttack(
   const combat = requireCombat(state);
   const hero = state.character;
   const weapon = heroWeapon(hero, kind);
+  if (!weapon) throw new Error('Nenhuma arma à distância equipada.');
   const engaged = aliveEnemies(combat).some((e) => e.distance === 'perto');
   const penalty = kind === 'ranged' && engaged ? RANGED_IN_MELEE_PENALTY : 0;
   const sneak = sneakApplies(state, target);

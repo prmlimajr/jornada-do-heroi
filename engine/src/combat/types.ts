@@ -33,8 +33,8 @@ export type Article = 'o' | 'a' | '';
 export interface Weapon {
   id: string;
   name: string;
-  /** Artigo da arma: "a espada longa", "o bordão". */
-  article: 'o' | 'a';
+  /** Artigo da arma: "a espada longa", "o bordão", "os punhos". */
+  article: 'o' | 'a' | 'os';
   kind: 'melee' | 'ranged';
   /** Dados de dano, sem modificador de atributo. */
   damage: string;
@@ -76,6 +76,8 @@ export interface Monster {
   /** Perícia e CD para examinar a criatura. */
   knowledge: { skill: SkillId; dc: number };
   xp: number;
+  /** Tesouro ao ser derrotado: rola na tabela do ND. Padrão: "padrao". Animais: "nenhum". */
+  treasure?: 'nenhum' | 'padrao' | 'dobro';
 }
 
 /** Inimigo em combate (instância de um Monster). */

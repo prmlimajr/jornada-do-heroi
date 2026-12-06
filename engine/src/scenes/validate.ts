@@ -1,5 +1,7 @@
 import { parseDice } from '../core/dice';
+import { getItem } from '../content/items';
 import { getMonster } from '../content/monsters';
+import { getLootTable } from '../content/tables/loot';
 import type { Condition, Effect, Outcome, Scene } from './types';
 
 /** Todos os `next` de um resultado, incluindo os de vitória/fuga de combates aninhados. */
@@ -28,17 +30,26 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
   const flagsSet = new Set<string>();
   const flagsRead: { flag: string; where: string }[] = [];
 
+  const checkItem = (itemId: string, where: string) => {
+    if (!getItem(itemId)) problems.push(`${where}: item "${itemId}" não existe`);
+  };
+
   const visitConditions = (conditions: readonly Condition[] | undefined, where: string) => {
     for (const c of conditions ?? []) {
       if (c.type === 'flag') flagsRead.push({ flag: c.flag, where });
       if (c.type === 'not') visitConditions([c.condition], where);
       if (c.type === 'any') visitConditions(c.conditions, where);
+      if (c.type === 'hasItem') checkItem(c.itemId, where);
     }
   };
 
   const visitEffects = (effects: readonly Effect[] | undefined, where: string) => {
     for (const e of effects ?? []) {
       if (e.type === 'setFlag') flagsSet.add(e.flag);
+      if (e.type === 'addItem' || e.type === 'removeItem') checkItem(e.itemId, where);
+      if (e.type === 'rollLoot' && !getLootTable(e.table)) {
+        problems.push(`${where}: tabela de loot "${e.table}" não existe`);
+      }
       const dice =
         e.type === 'damage' || e.type === 'heal' || e.type === 'restoreMp' ? e.dice : null;
       if (dice !== null && dice !== 'full') {

@@ -17,6 +17,8 @@ export const monstersNd0to2: Monster[] = [
     weaknesses: ['fogo'],
     knowledge: { skill: 'sobrevivencia', dc: 10 },
     xp: 10,
+    // Animal: não carrega nada.
+    treasure: 'nenhum',
   },
   {
     id: 'goblin-arqueiro',
@@ -74,6 +76,8 @@ export const monstersNd0to2: Monster[] = [
     ],
     knowledge: { skill: 'intuicao', dc: 12 },
     xp: 20,
+    // Vítima, não inimigo: não há o que saquear.
+    treasure: 'nenhum',
   },
   {
     id: 'caveira-sussurrante',

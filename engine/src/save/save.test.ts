@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simpleCombatPolicy } from '../combat/policy';
-import type { GameState, PlayerAction } from '../game/state';
+import { SAVE_VERSION, type GameState, type PlayerAction } from '../game/state';
 import { availableActions, newGame, step } from '../game/step';
 import { testHero } from '../game/testing';
 import { SaveError, checkContent, loadState, migrateState, type Migration } from './migrate';
@@ -76,15 +76,39 @@ describe('salvar e carregar', () => {
 });
 
 describe('migrações', () => {
-  const v1 = () =>
-    JSON.parse(JSON.stringify(newGame(testHero(), 1).state)) as Record<string, unknown>;
+  const v1 = (): Record<string, unknown> => {
+    const raw = JSON.parse(JSON.stringify(newGame(testHero(), 1).state)) as Record<string, unknown>;
+    const character = raw.character as Record<string, unknown>;
+    delete character.inventory;
+    delete character.equipment;
+    return { ...raw, version: 1 };
+  };
+
+  /** Estado atual marcado como versão 1, para testar o mecanismo com migrações fictícias. */
+  const asV1 = (): Record<string, unknown> => ({
+    ...(JSON.parse(JSON.stringify(newGame(testHero(), 1).state)) as Record<string, unknown>),
+    version: 1,
+  });
+
+  it('1 → 2: dá o kit inicial da classe, já equipado', () => {
+    const migrated = migrateState(v1());
+    expect(migrated.version).toBe(SAVE_VERSION);
+    expect(migrated.character.equipment).toEqual({
+      melee: 'espada-longa',
+      ranged: 'azagaia',
+      armor: 'camisao-de-cota',
+      shield: null,
+    });
+    expect(migrated.character.inventory).toContainEqual({ itemId: 'pocao-de-cura', qty: 1 });
+    expect(checkContent(migrated)).toEqual([]);
+  });
 
   it('aplica as migrações em sequência até a versão alvo', () => {
     const migrations: Migration[] = [
       (d) => ({ ...d, novoCampo: 'v2' }),
       (d) => ({ ...d, novoCampo: `${String(d.novoCampo)}→v3` }),
     ];
-    const migrated = migrateState(v1(), migrations, 3) as unknown as Record<string, unknown>;
+    const migrated = migrateState(asV1(), migrations, 3) as unknown as Record<string, unknown>;
     expect(migrated.version).toBe(3);
     expect(migrated.novoCampo).toBe('v2→v3');
   });
@@ -103,7 +127,7 @@ describe('migrações', () => {
   });
 
   it('não altera o objeto recebido', () => {
-    const raw = v1();
+    const raw = asV1();
     const copy = JSON.stringify(raw);
     migrateState(raw, [(d) => ({ ...d, x: 1 })], 2);
     expect(JSON.stringify(raw)).toBe(copy);

@@ -2,7 +2,7 @@ import { finalAttributes, requireClass, type CharacterBuild } from '../character
 import { TRAINED_BONUS } from '../character/skills';
 import { roll } from '../core/dice';
 import type { Rng } from '../core/rng';
-import { getWeapon } from '../content/weapons';
+import { isWeapon, requireItem } from '../content/items';
 import { getSpell, type Spell } from '../content/spells';
 import type { Article, Combatant, DamageType, Monster, Weapon } from './types';
 
@@ -33,11 +33,29 @@ export function spellAttackBonus(c: CharacterBuild, spell: Spell): number {
   return Math.floor(c.level / 2) + finalAttributes(c)[spell.attackAttribute] + trained;
 }
 
-export function heroWeapon(c: CharacterBuild, kind: 'melee' | 'ranged'): Weapon {
-  const id = requireClass(c.classId).startingWeapons[kind];
-  const weapon = getWeapon(id);
-  if (!weapon) throw new Error(`Arma desconhecida: ${id}`);
-  return weapon;
+/** Sem arma corpo a corpo equipada, o herói luta com os punhos. */
+export const UNARMED: Weapon = {
+  id: 'desarmado',
+  name: 'punhos',
+  article: 'os',
+  kind: 'melee',
+  damage: '1d3',
+  damageType: 'impacto',
+  attackAttribute: 'for',
+  damageAttribute: 'for',
+  critRange: 20,
+  critMultiplier: 2,
+};
+
+/** Arma equipada no espaço. Corpo a corpo vazio = desarmado; à distância vazio = null. */
+export function heroWeapon(c: CharacterBuild, kind: 'melee'): Weapon;
+export function heroWeapon(c: CharacterBuild, kind: 'melee' | 'ranged'): Weapon | null;
+export function heroWeapon(c: CharacterBuild, kind: 'melee' | 'ranged'): Weapon | null {
+  const id = c.equipment[kind];
+  if (!id) return kind === 'melee' ? UNARMED : null;
+  const item = requireItem(id);
+  if (!isWeapon(item)) throw new Error(`Não é uma arma: ${id}`);
+  return item;
 }
 
 /** Bônus de ataque = ½ nível + atributo da arma + 2 se treinado em Luta/Pontaria. */

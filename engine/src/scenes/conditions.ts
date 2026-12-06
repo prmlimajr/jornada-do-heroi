@@ -1,4 +1,5 @@
 import type { GameState } from '../game/state';
+import { itemCount } from '../items/inventory';
 import type { Condition } from './types';
 
 export function evaluate(condition: Condition, state: GameState): boolean {
@@ -17,6 +18,8 @@ export function evaluate(condition: Condition, state: GameState): boolean {
       return state.character.trainedSkills.includes(condition.skill);
     case 'revisit':
       return (state.sceneVisits[state.sceneId] ?? 0) > 1;
+    case 'hasItem':
+      return itemCount(state.character, condition.itemId) >= (condition.qty ?? 1);
   }
 }
 

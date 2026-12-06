@@ -225,11 +225,12 @@ export const criptaScenes: Scene[] = [
         check: { skill: 'percepcao', dc: 14 },
         success: {
           text:
-            'Dentro de um saco você encontra uma bolsinha com moedas e, presa a ela, uma chave ' +
-            'de ferro pesada.',
+            'Dentro de um saco você encontra uma bolsinha com moedas, um frasco de líquido ' +
+            'vermelho e, presa a ela, uma chave de ferro pesada.',
           effects: [
             { type: 'setFlag', flag: 'chave' },
             { type: 'addGold', amount: 8 },
+            { type: 'addItem', itemId: 'pocao-de-cura' },
           ],
         },
         failure: {
@@ -311,6 +312,21 @@ export const criptaScenes: Scene[] = [
               next: 'cripta.moinho',
             },
           },
+        },
+      },
+      {
+        id: 'ninho',
+        label: 'Revirar o ninho dos ratos',
+        requires: [{ type: 'flag', flag: 'ratos_fora' }],
+        once: true,
+        success: {
+          text:
+            'Entre palha, grãos roídos e ossinhos você acha um escudo redondo de madeira, ' +
+            'arrastado até ali sabe-se lá de onde, e algumas moedas esverdeadas.',
+          effects: [
+            { type: 'addItem', itemId: 'escudo-leve' },
+            { type: 'addGold', amount: 4 },
+          ],
         },
       },
       {
@@ -431,6 +447,19 @@ export const criptaScenes: Scene[] = [
         success: { next: 'cripta.camara' },
       },
       {
+        id: 'nichos',
+        label: 'Vasculhar os nichos de ossos',
+        once: true,
+        check: { skill: 'percepcao', dc: 13 },
+        success: {
+          text: 'Enfiando a mão entre crânios e costelas, você encontra o que os mortos levaram.',
+          effects: [{ type: 'rollLoot', table: 'nd-1' }],
+        },
+        failure: {
+          text: 'Um crânio rola do nicho e se espatifa no chão. O canto, lá na frente, para por um instante.',
+        },
+      },
+      {
         id: 'folego',
         label: 'Recuperar o fôlego num nicho vazio',
         once: true,
@@ -476,8 +505,13 @@ export const criptaScenes: Scene[] = [
             victory: {
               text:
                 'O esqueleto desmorona numa pilha de ossos que não se move mais. O amuleto agora ' +
-                'é seu. Ele está morno, como se tivesse vida própria.',
-              effects: [{ type: 'setFlag', flag: 'amuleto' }],
+                'é seu. Ele está morno, como se tivesse vida própria. Entre as oferendas aos pés ' +
+                'do guardião há uma maça de ferro, ainda firme. Contra ossos, nada melhor.',
+              effects: [
+                { type: 'setFlag', flag: 'amuleto' },
+                { type: 'addItem', itemId: 'maca' },
+                { type: 'addItem', itemId: 'po-de-osso' },
+              ],
             },
             fled: {
               text: 'Você corre para o corredor. O guardião não o segue: volta a se deitar.',

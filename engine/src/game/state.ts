@@ -2,9 +2,10 @@ import type { Character } from '../character/types';
 import type { RngState } from '../core/rng';
 import type { Combatant, DamageType } from '../combat/types';
 import type { CombatSpec } from '../scenes/types';
+import type { EquipmentSlot } from '../items/types';
 
 /** Versão do formato do GameState. Mudou o formato? Incremente e escreva uma migração (fase 4). */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type GameStatus = 'playing' | 'dead' | 'finished';
 
@@ -65,4 +66,10 @@ export type PlayerAction =
   | { type: 'retreat' }
   | { type: 'defend' }
   | { type: 'examine'; targetId: string }
-  | { type: 'flee' };
+  | { type: 'flee' }
+  /** Usa um consumível. Em combate, gasta o turno. */
+  | { type: 'useItem'; itemId: string }
+  /** Equipar, guardar e largar: só fora de combate. */
+  | { type: 'equip'; itemId: string }
+  | { type: 'unequip'; slot: EquipmentSlot }
+  | { type: 'drop'; itemId: string };

@@ -14,7 +14,9 @@ export type Condition =
   | { type: 'race'; raceId: string }
   | { type: 'trained'; skill: SkillId }
   /** A cena atual já tinha sido visitada antes. */
-  | { type: 'revisit' };
+  | { type: 'revisit' }
+  /** Tem pelo menos `qty` (padrão 1) do item no inventário. */
+  | { type: 'hasItem'; itemId: string; qty?: number };
 
 /**
  * Efeitos: o que acontece ao entrar numa cena ou ao resolver uma escolha.
@@ -30,6 +32,12 @@ export type Effect =
   | { type: 'heal'; dice: string }
   /** Recupera PM em notação de dados, ou "full". */
   | { type: 'restoreMp'; dice: string }
+  /** Dá um item. Sem espaço no inventário, o item fica para trás. */
+  | { type: 'addItem'; itemId: string; qty?: number }
+  /** Tira um item (se houver), desequipando se preciso. */
+  | { type: 'removeItem'; itemId: string; qty?: number }
+  /** Rola uma tabela de loot (content/tables/loot.ts). */
+  | { type: 'rollLoot'; table: string; times?: number }
   | { type: 'endAdventure'; result: 'victory' | 'retreat' };
 
 export interface TextVariant {

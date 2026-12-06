@@ -1,6 +1,8 @@
 import type { Character } from '../character/types';
+import { getClass } from '../content/classes';
+import { startingGear } from '../items/inventory';
 
-/** Herói de teste: anão guerreiro, 27 PV. */
+/** Herói de teste: anão guerreiro com o kit inicial, 27 PV. */
 export function testHero(overrides: Partial<Character> = {}): Character {
   return {
     name: 'Teste',
@@ -12,6 +14,7 @@ export function testHero(overrides: Partial<Character> = {}): Character {
     trainedSkills: ['luta', 'fortitude', 'atletismo', 'percepcao'],
     hp: 27,
     mp: 3,
+    ...startingGear(getClass(overrides.classId ?? 'guerreiro')!),
     ...overrides,
   };
 }

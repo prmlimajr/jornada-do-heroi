@@ -19,6 +19,7 @@ import {
 } from './attack';
 import { isMonsterKnown, requireCombat, requireMonster, sneakApplies } from './combat';
 import { DAMAGE_TYPE_NAMES, type Combatant } from './types';
+import { useItemViews } from '../items/actions';
 
 /** Uma ação que a UI pode oferecer: texto + a ação a mandar para o `step`. */
 export interface ActionView {
@@ -39,7 +40,9 @@ export function combatActions(state: GameState): ActionView[] {
   const melee = heroWeapon(hero, 'melee');
   const ranged = heroWeapon(hero, 'ranged');
   const meleeBonus = heroAttackBonus(hero, melee);
-  const rangedBonus = heroAttackBonus(hero, ranged) - (engaged ? RANGED_IN_MELEE_PENALTY : 0);
+  const rangedBonus = ranged
+    ? heroAttackBonus(hero, ranged) - (engaged ? RANGED_IN_MELEE_PENALTY : 0)
+    : 0;
   const sneak = (e: Combatant) => (sneakApplies(state, e) ? ` +${SNEAK_ATTACK_DICE} furtivo` : '');
 
   const views: ActionView[] = [];
@@ -85,14 +88,16 @@ export function combatActions(state: GameState): ActionView[] {
     );
   }
   // Com inimigos perto, atirar só faz sentido em quem está longe.
-  for (const e of engaged ? far : alive) {
-    add(
-      `attack-ranged:${e.id}`,
-      `Atacar ${label(e)} com ${ranged.article} ${ranged.name}`,
-      `Pontaria ${formatModifier(rangedBonus)}${engaged ? ' (inimigo perto)' : ''} · ` +
-        `${heroDamageText(hero, ranged)}${sneak(e)}`,
-      { type: 'attack', targetId: e.id, weapon: 'ranged' },
-    );
+  if (ranged) {
+    for (const e of engaged ? far : alive) {
+      add(
+        `attack-ranged:${e.id}`,
+        `Atacar ${label(e)} com ${ranged.article} ${ranged.name}`,
+        `Pontaria ${formatModifier(rangedBonus)}${engaged ? ' (inimigo perto)' : ''} · ` +
+          `${heroDamageText(hero, ranged)}${sneak(e)}`,
+        { type: 'attack', targetId: e.id, weapon: 'ranged' },
+      );
+    }
   }
   for (const e of far) {
     add(`approach:${e.id}`, `Avançar até ${label(e)}`, 'turno inteiro', {
@@ -100,6 +105,7 @@ export function combatActions(state: GameState): ActionView[] {
       targetId: e.id,
     });
   }
+  views.push(...useItemViews(state));
   add('defend', 'Defender-se', `+${DEFEND_BONUS} na Defesa até seu próximo turno`, {
     type: 'defend',
   });

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  availableActions,
+  allActions,
   createCharacter,
   describeEvent,
   emptyDraft,
@@ -59,7 +59,7 @@ interface GameStore {
   startGame: () => void;
   continueRun: (id: string) => Promise<void>;
   deleteRun: (id: string) => Promise<void>;
-  /** Executa uma das ações de `availableActions` pelo id. */
+  /** Executa uma das ações de `allActions` (cena, combate ou inventário) pelo id. */
   act: (actionId: string) => void;
   goHome: () => Promise<void>;
   exportBackup: () => Promise<Backup>;
@@ -91,6 +91,11 @@ function kindOf(event: GameEvent): LogKind {
     case 'enemyDown':
     case 'discovery':
       return 'success';
+    case 'item':
+      if (event.change === 'gain') return 'reward';
+      return event.change === 'use' ? 'narration' : 'failure';
+    case 'equip':
+      return 'system';
     case 'combatStart':
     case 'combatEnd':
       return 'combat';
@@ -239,7 +244,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     act: (actionId) => {
       const { game, log } = get();
       if (!game) return;
-      const view = availableActions(game).find((a) => a.id === actionId);
+      const view = allActions(game).find((a) => a.id === actionId);
       if (!view || view.locked) return;
       const { state, events } = step(game, view.action);
       const echo: LogEntry = { id: nextLogId++, kind: 'choice', text: view.label };

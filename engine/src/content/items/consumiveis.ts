@@ -1,0 +1,47 @@
+import type { ConsumableItem } from '../../items/types';
+
+/** Itens de uso único. `effects` usa os mesmos efeitos das cenas. */
+export const CONSUMIVEIS: ConsumableItem[] = [
+  {
+    id: 'pocao-de-cura',
+    category: 'consumivel',
+    name: 'poção de cura',
+    plural: 'poções de cura',
+    article: 'a',
+    description: 'Um frasco de líquido vermelho que fecha feridas e devolve o fôlego.',
+    price: 20,
+    slots: 0.5,
+    verb: 'Beber',
+    summary: 'cura 2d4+2 PV',
+    effects: [{ type: 'heal', dice: '2d4+2' }],
+    combat: true,
+  },
+  {
+    id: 'tonico-arcano',
+    category: 'consumivel',
+    name: 'tônico arcano',
+    plural: 'tônicos arcanos',
+    article: 'o',
+    description: 'Um líquido azul que formiga na língua e clareia a mente cansada de conjurar.',
+    price: 25,
+    slots: 0.5,
+    verb: 'Beber',
+    summary: 'recupera 1d4 PM',
+    effects: [{ type: 'restoreMp', dice: '1d4' }],
+    combat: true,
+  },
+  {
+    id: 'racao',
+    category: 'consumivel',
+    name: 'ração de viagem',
+    plural: 'rações de viagem',
+    article: 'a',
+    description: 'Pão duro, carne seca e queijo. Matar a fome numa pausa ajuda a seguir em frente.',
+    price: 1,
+    slots: 0.5,
+    verb: 'Comer',
+    summary: 'cura 1d4 PV, fora de combate',
+    effects: [{ type: 'heal', dice: '1d4' }],
+    combat: false,
+  },
+];

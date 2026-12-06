@@ -127,6 +127,21 @@ body {
   color: var(--roll);
 }
 
+.log-miss {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+  color: var(--muted);
+}
+
+.log-combat {
+  font-weight: bold;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.85rem;
+}
+
 .log-choice {
   color: var(--accent);
   font-weight: bold;
@@ -528,5 +543,99 @@ body {
 
 .stats dd.low {
   color: var(--danger);
+  font-weight: bold;
+}
+
+/* ---------- Combate ---------- */
+
+.combat-panel {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.combat-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+
+.combat-header span {
+  color: var(--muted);
+}
+
+.enemies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.enemies li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  padding: 0.15rem 0;
+}
+
+.enemies li.down {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.enemy-name {
+  font-weight: bold;
+  min-width: 10rem;
+}
+
+.distance {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0 0.4rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+
+.distance.perto {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.enemy-health,
+.enemy-defense {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+.enemy-facts {
+  font-size: 0.8rem;
+  color: var(--roll);
+  flex-basis: 100%;
+}
+
+.death-cause {
+  color: var(--danger);
+}
+
+.run-summary {
+  display: grid;
+  width: fit-content;
+  grid-template-columns: auto auto;
+  gap: 0.1rem 1.5rem;
+  text-align: left;
+  margin: 0.5rem auto 1rem;
+}
+
+.run-summary dt {
+  color: var(--muted);
+}
+
+.run-summary dd {
+  margin: 0;
   font-weight: bold;
 }

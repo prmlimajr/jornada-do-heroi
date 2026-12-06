@@ -8,6 +8,8 @@ export const ladino: CharacterClass = {
     'encontra o ponto fraco de qualquer inimigo antes que ele perceba o perigo.',
   keyAttribute: 'des',
   hp: { initial: 12, perLevel: 3 },
+  startingArmor: { name: 'couro batido', defense: 3 },
+  startingWeapons: { melee: 'espada-curta', ranged: 'arco-curto' },
   mpPerLevel: 4,
   skills: {
     fixed: ['ladinagem', 'reflexos'],
@@ -35,7 +37,9 @@ export const ladino: CharacterClass = {
       level: 1,
       id: 'ataque-furtivo',
       name: 'Ataque Furtivo',
-      description: 'Causa +1d6 de dano contra inimigos desprevenidos ou distraídos.',
+      description:
+        '+1d6 de dano contra inimigos que ainda não agiram na rodada (mais lentos que você) ' +
+        'ou que estão longe e não esperam o golpe.',
     },
   ],
 };

@@ -185,7 +185,12 @@ describe('step', () => {
     expect(r.state.status).toBe('dead');
     expect(r.state.character.hp).toBe(0);
     expect(r.state.xp).toBe(0);
-    expect(r.events.at(-1)).toEqual({ type: 'death', name: 'Teste' });
+    expect(r.events.at(-1)).toEqual({
+      type: 'death',
+      name: 'Teste',
+      cause: 'os perigos da aventura',
+    });
+    expect(r.state.stats.deathCause).toBe('os perigos da aventura');
     expect(availableChoices(r.state, lookup)).toEqual([]);
     expect(() => step(r.state, { type: 'choose', choiceId: 'ir-b' }, lookup)).toThrow(
       InvalidActionError,
@@ -249,6 +254,6 @@ describe('describeEvent', () => {
       'Você sofre 3 de dano. PV 20/23.',
     );
     expect(describeEvent({ type: 'gold', amount: 5, total: 12 })).toMatch(/\+5 peças de ouro/);
-    expect(describeEvent({ type: 'death', name: 'Ana' })).toMatch(/^Ana tomba/);
+    expect(describeEvent({ type: 'death', name: 'Ana', cause: 'x' })).toMatch(/^Ana cai/);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng, createRngState } from '../../core/rng';
-import { availableChoices, newGame, step } from '../../game/step';
+import { availableActions, newGame, step } from '../../game/step';
 import { testHero } from '../../game/testing';
 import { validateScenes } from '../../scenes/validate';
 import { ADVENTURES } from '.';
@@ -21,9 +21,9 @@ describe.each(ADVENTURES)('aventura $adventure.name', ({ adventure, scenes }) =>
       const policy = new Rng(createRngState(`politica-${seed}`));
       let { state } = newGame(testHero({ hp: 27 }), seed, adventure.id);
       for (let turn = 0; turn < 200 && state.status === 'playing'; turn++) {
-        const options = availableChoices(state).filter((c) => !c.locked);
-        expect(options.length, `sem escolhas em ${state.sceneId}`).toBeGreaterThan(0);
-        state = step(state, { type: 'choose', choiceId: policy.pick(options).id }).state;
+        const options = availableActions(state).filter((c) => !c.locked);
+        expect(options.length, `sem ações em ${state.sceneId}`).toBeGreaterThan(0);
+        state = step(state, policy.pick(options).action).state;
       }
       endings[state.status]++;
     }

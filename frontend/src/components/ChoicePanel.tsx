@@ -13,7 +13,7 @@ interface Props {
   onChoose: (id: string) => void;
 }
 
-/** Lista de escolhas. As teclas 1–9 escolhem a opção correspondente. */
+/** Lista de escolhas. As teclas 1–9 e 0 (10ª) escolhem a opção correspondente. */
 export function ChoicePanel({ choices, onChoose }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -21,7 +21,8 @@ export function ChoicePanel({ choices, onChoose }: Props) {
         return;
       }
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      const index = Number(event.key) - 1;
+      if (!/^[0-9]$/.test(event.key)) return;
+      const index = event.key === '0' ? 9 : Number(event.key) - 1;
       const choice = choices[index];
       if (choice && !choice.disabled) onChoose(choice.id);
     };
@@ -34,7 +35,7 @@ export function ChoicePanel({ choices, onChoose }: Props) {
       {choices.map((choice, i) => (
         <li key={choice.id}>
           <button type="button" disabled={choice.disabled} onClick={() => onChoose(choice.id)}>
-            <span className="choice-key">{i + 1}</span> {choice.label}
+            <span className="choice-key">{i < 9 ? i + 1 : i === 9 ? 0 : ''}</span> {choice.label}
             {choice.detail && <span className="choice-detail">{choice.detail}</span>}
           </button>
         </li>

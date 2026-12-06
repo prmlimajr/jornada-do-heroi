@@ -1,7 +1,15 @@
 import { useEffect, useRef } from 'react';
 
 export type LogKind =
-  'narration' | 'choice' | 'success' | 'failure' | 'danger' | 'reward' | 'system';
+  | 'narration'
+  | 'choice'
+  | 'success'
+  | 'failure'
+  | 'danger'
+  | 'reward'
+  | 'miss'
+  | 'combat'
+  | 'system';
 
 export interface LogEntry {
   id: number;

@@ -1,4 +1,4 @@
-import { maxHp } from '../character/derive';
+import { maxHp, maxMp } from '../character/derive';
 import { roll } from '../core/dice';
 import type { Rng } from '../core/rng';
 import type { GameEvent } from '../game/events';
@@ -40,8 +40,10 @@ function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEve
       hero.hp = Math.max(0, hero.hp - amount);
       events.push({ type: 'damage', amount, hp: hero.hp, maxHp: maxHp(hero) });
       if (hero.hp === 0) {
+        const cause = effect.cause ?? 'os perigos da aventura';
         state.status = 'dead';
-        events.push({ type: 'death', name: hero.name });
+        state.stats.deathCause = cause;
+        events.push({ type: 'death', name: hero.name, cause });
       }
       return;
     }
@@ -51,6 +53,14 @@ function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEve
       const amount = Math.min(wanted, max - hero.hp);
       hero.hp += amount;
       events.push({ type: 'heal', amount, hp: hero.hp, maxHp: max });
+      return;
+    }
+    case 'restoreMp': {
+      const max = maxMp(hero);
+      const wanted = effect.dice === 'full' ? max : Math.max(0, roll(effect.dice, rng).total);
+      const amount = Math.min(wanted, max - hero.mp);
+      hero.mp += amount;
+      events.push({ type: 'mp', amount, mp: hero.mp, maxMp: max });
       return;
     }
     case 'endAdventure':

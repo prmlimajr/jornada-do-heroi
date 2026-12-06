@@ -63,6 +63,8 @@ export { CLASSES, getClass } from './content/classes';
 // Cenas e jogo
 export type {
   Adventure,
+  CombatSpec,
+  EncounterEnemy,
   Choice,
   Condition,
   Effect,
@@ -74,8 +76,41 @@ export type {
 export { validateScenes } from './scenes/validate';
 export { ADVENTURES, getAdventure, getScene } from './content/scenes';
 export { SAVE_VERSION } from './game/state';
-export type { GameState, GameStatus, PlayerAction } from './game/state';
+export type { GameState, GameStatus, PlayerAction, CombatState, RunStats } from './game/state';
 export type { GameEvent } from './game/events';
 export { describeEvent } from './game/events';
-export { newGame, step, availableChoices, sceneText, InvalidActionError } from './game/step';
+export {
+  newGame,
+  step,
+  availableChoices,
+  availableActions,
+  sceneText,
+  InvalidActionError,
+} from './game/step';
 export type { ChoiceView, StepResult } from './game/step';
+
+// Combate
+export type {
+  Combatant,
+  DamageType,
+  Distance,
+  Monster,
+  MonsterAttack,
+  Weapon,
+} from './combat/types';
+export { DAMAGE_TYPES, DAMAGE_TYPE_NAMES } from './combat/types';
+export type { ActionView } from './combat/actions';
+export { simpleCombatPolicy } from './combat/policy';
+export type { CombatPolicyOptions } from './combat/policy';
+export { SPELLS, getSpell } from './content/spells';
+export type { Spell } from './content/spells';
+export { healthLabel } from './combat/actions';
+export { describeKnowledge, heroDefense, isMonsterKnown } from './combat/combat';
+export {
+  heroWeapon,
+  heroAttackBonus,
+  heroDamageText,
+  label as combatantLabel,
+} from './combat/attack';
+export { MONSTERS, getMonster } from './content/monsters';
+export { WEAPONS, getWeapon } from './content/weapons';

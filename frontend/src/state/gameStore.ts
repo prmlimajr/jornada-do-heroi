@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  availableChoices,
+  availableActions,
   createCharacter,
   describeEvent,
   emptyDraft,
@@ -19,7 +19,8 @@ interface GameStore {
   log: LogEntry[];
   setDraft: (draft: CharacterDraft) => void;
   startGame: () => void;
-  choose: (choiceId: string) => void;
+  /** Executa uma das ações de `availableActions` pelo id. */
+  act: (actionId: string) => void;
   reset: () => void;
 }
 
@@ -37,7 +38,18 @@ function kindOf(event: GameEvent): LogKind {
     case 'xp':
     case 'gold':
     case 'heal':
+    case 'mp':
       return 'reward';
+    case 'attack':
+      if (!event.hit) return 'miss';
+      return event.byHero ? 'success' : 'danger';
+    case 'enemyDown':
+    case 'discovery':
+      return 'success';
+    case 'combatStart':
+    case 'combatEnd':
+      return 'combat';
+    case 'initiative':
     case 'adventureEnd':
       return 'system';
   }
@@ -60,13 +72,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ game: state, log: toLog(events) });
   },
 
-  choose: (choiceId) => {
+  act: (actionId) => {
     const { game, log } = get();
     if (!game) return;
-    const choice = availableChoices(game).find((c) => c.id === choiceId);
-    if (!choice || choice.locked) return;
-    const { state, events } = step(game, { type: 'choose', choiceId });
-    const echo: LogEntry = { id: nextLogId++, kind: 'choice', text: choice.label };
+    const view = availableActions(game).find((a) => a.id === actionId);
+    if (!view || view.locked) return;
+    const { state, events } = step(game, view.action);
+    const echo: LogEntry = { id: nextLogId++, kind: 'choice', text: view.label };
     set({ game: state, log: [...log, echo, ...toLog(events)] });
   },
 

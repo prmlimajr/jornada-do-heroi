@@ -63,9 +63,9 @@ export function maxMp(c: CharacterBuild): number {
   return mp;
 }
 
-/** Defesa = 10 + Des (+ armadura e escudo, a partir da fase 5). */
+/** Defesa = 10 + Des + armadura (por enquanto, a armadura inicial da classe). */
 export function defense(c: CharacterBuild, attributes = finalAttributes(c)): number {
-  return 10 + attributes.des;
+  return 10 + attributes.des + (requireClass(c.classId).startingArmor?.defense ?? 0);
 }
 
 /** Bônus de perícia = ½ nível + atributo + 2 se treinada. */

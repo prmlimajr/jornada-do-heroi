@@ -290,12 +290,13 @@ antes de concluir a anterior, a menos que a seção 9 registre o contrário.
 
 ### Fase 3 — Combate
 
-- [ ] Estado de combate: participantes, iniciativa, zonas, turno atual
-- [ ] Ações: atacar, defender, mover, fugir (habilidades e itens entram depois)
-- [ ] IA simples dos inimigos (atacar o herói e se aproximar se estiver longe)
-- [ ] 5 monstros de ND ¼ a 2, com fraquezas e resistências
-- [ ] Morte → tela de fim de jornada (resumo da run)
-- [ ] `sim/combat.ts`: roda N combates do herói nível X contra o monstro Y e mostra a taxa de vitória
+- [x] Estado de combate: participantes, iniciativa, zonas, turno atual
+- [x] Ações: atacar, defender, mover, fugir (habilidades e itens entram depois)
+- [x] IA simples dos inimigos (atacar o herói e se aproximar se estiver longe)
+- [x] 5 monstros de ND ¼ a 2, com fraquezas e resistências
+- [x] Morte → tela de fim de jornada (resumo da run)
+- [x] `sim/combat.ts`: roda N combates do herói nível X contra o monstro Y e mostra a taxa de vitória
+- [x] Extra: habilidades de nível 1 (Ataque Especial, Ataque Furtivo, Raio Arcano), armas e armaduras iniciais por classe, descanso na cripta, exame de inimigos e bestiário
 - **Pronto quando:** a masmorra da fase 2 tem 2 ou 3 combates, e o herói pode vencer ou morrer.
 
 ### Fase 4 — Save/Load → **MVP**
@@ -311,6 +312,7 @@ antes de concluir a anterior, a menos que a seção 9 registre o contrário.
 ### Fase 5 — Itens, inventário e economia
 
 - [ ] Tipos de item: arma, armadura, escudo, consumível, material, tesouro
+- [ ] Converter `startingWeapons`/`startingArmor` das classes em itens do inventário inicial
 - [ ] Inventário com limite (por Força) e equipar/desequipar afetando os derivados
 - [ ] Poções e itens usáveis dentro e fora do combate
 - [ ] Ouro e tabelas de loot por ND
@@ -321,8 +323,8 @@ antes de concluir a anterior, a menos que a seção 9 registre o contrário.
 
 - [ ] XP por combate, cena e missão, com tabela de níveis (até o 5)
 - [ ] Subida de nível: PV, PM e escolha de 1 poder entre 3 opções
-- [ ] De 4 a 6 poderes por classe, incluindo habilidades ativas que gastam PM (como o "Raio Arcano")
-- [ ] Ação "habilidade" no combate
+- [ ] De 4 a 6 poderes por classe, incluindo habilidades ativas que gastam PM
+- [ ] Generalizar as habilidades de nível 1 da fase 3 (hoje tratadas pelo id em `combat/`) num sistema de poderes orientado a dados
 - **Pronto quando:** o herói sobe até o nível 5 e cada classe joga de um jeito diferente.
 
 ### Fase 7 — Masmorras procedurais e eventos aleatórios
@@ -436,19 +438,20 @@ antes de concluir a anterior, a menos que a seção 9 registre o contrário.
 - **Escrever conteúdo dá muito trabalho.** O ritmo de escrita de cenas limita o jogo. Mitigação: templates com variações e geradores, e priorizar sistemas que reaproveitam texto.
 - **Idle contra escolhas.** O idle pode esvaziar as decisões. Mitigação: o idle cuida do "grind" (salas comuns), e decisões narrativas sempre pausam.
 - **Balanceamento.** Mitigação: simulador headless desde a fase 3.
-- **Arcanista frágil.** Com 8 PV, numa simulação de escolhas aleatórias da Cripta do Moinho, 65% dos arcanistas morrem (guerreiro: 5%, ladino: 32%). Revisar na fase 3 (combate, descanso, poções) e ao balancear os danos das cenas.
+- **Classes frágeis no nível 1.** Pelo `npm run sim` (fim da fase 3), atravessar a Cripta pela rota dos 3 combates, descansando antes do chefe: guerreiro vence 99%, ladino 41%, arcanista 27%. As lutas isoladas vão de 53% a 100%. Ladino e arcanista têm rotas não violentas (diário, amuleto, magia), mas precisam de ajuda: poções (fase 5), mais poderes (fase 6), e talvez PV iniciais maiores.
 
 ---
 
 ## 9. Registro de decisões
 
-| Data       | Decisão                                                                                                                                                                                                                                                                                                                             | Motivo                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 2026-12-05 | Plano inicial criado. Engine TS puro com redutor `step`, frontend Vite+React, API adiada para a fase 14                                                                                                                                                                                                                             | MVP jogável sem backend; engine testável e reaproveitável no idle                                            |
-| 2026-12-06 | Jogo de uso pessoal (sem publicação nem monetização)                                                                                                                                                                                                                                                                                | Resposta do usuário; nota de PI simplificada                                                                 |
-| 2026-12-06 | Dados do jogador em IndexedDB (`profile`, `runs`, `history`, `snapshots`) + export/import `.json`; sem backend                                                                                                                                                                                                                      | Sem banco de dados no servidor; várias jornadas e legado no próprio navegador                                |
-| 2026-12-06 | Nível máximo 20; regiões em 5 faixas de 4 níveis                                                                                                                                                                                                                                                                                    | Resposta do usuário                                                                                          |
-| 2026-12-06 | Conteúdo em arquivos TS em `engine/src/content/`, validado nos testes; conteúdo novo = rebuild do frontend                                                                                                                                                                                                                          | Tipagem pega erros cedo; saves guardam só IDs, então continuam válidos                                       |
-| 2026-12-06 | Fase 0 concluída. RNG é uma classe `Rng` criada a partir de `RngState` (`{ s }`) e devolvida ao estado com `rng.state`; ESLint proíbe `Math.random` no engine; o frontend importa o engine direto do código-fonte TS                                                                                                                | Uso simples dentro do `step` sem perder a serialização; sem etapa de build do engine                         |
-| 2026-12-06 | Fase 1 concluída. Compra de pontos: 10 pontos, valores de -1 a +4, custos -1/0/1/2/4/7. Etapa extra de perícias na criação (fixas da classe + escolhidas + extra do humano). Traços raciais como efeitos em dados (`maxHp`, `maxMp`, `extraTrainedSkills`). Zustand adiado para a fase 2, quando o `GameState` existir              | Regras simples e orientadas a dados; o estado da UI ainda é pequeno demais para um store                     |
-| 2026-12-06 | Fase 2 concluída. `step` copia o estado (JSON) e nunca o altera; `newGame`/`step`/`availableChoices` aceitam um `SceneLookup` opcional para testes com cenas próprias. Flags são números (ausente = 0). Textos do log gerados no engine (`describeEvent`). Zustand entra como store fino no frontend. Primeira aventura com 9 cenas | Engine testável e reutilizável no idle; o validador e um fuzz de 300 partidas aleatórias protegem o conteúdo |
+| Data       | Decisão                                                                                                                                                                                                                                                                                                                                                                                                        | Motivo                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 2026-12-05 | Plano inicial criado. Engine TS puro com redutor `step`, frontend Vite+React, API adiada para a fase 14                                                                                                                                                                                                                                                                                                        | MVP jogável sem backend; engine testável e reaproveitável no idle                                            |
+| 2026-12-06 | Jogo de uso pessoal (sem publicação nem monetização)                                                                                                                                                                                                                                                                                                                                                           | Resposta do usuário; nota de PI simplificada                                                                 |
+| 2026-12-06 | Dados do jogador em IndexedDB (`profile`, `runs`, `history`, `snapshots`) + export/import `.json`; sem backend                                                                                                                                                                                                                                                                                                 | Sem banco de dados no servidor; várias jornadas e legado no próprio navegador                                |
+| 2026-12-06 | Nível máximo 20; regiões em 5 faixas de 4 níveis                                                                                                                                                                                                                                                                                                                                                               | Resposta do usuário                                                                                          |
+| 2026-12-06 | Conteúdo em arquivos TS em `engine/src/content/`, validado nos testes; conteúdo novo = rebuild do frontend                                                                                                                                                                                                                                                                                                     | Tipagem pega erros cedo; saves guardam só IDs, então continuam válidos                                       |
+| 2026-12-06 | Fase 0 concluída. RNG é uma classe `Rng` criada a partir de `RngState` (`{ s }`) e devolvida ao estado com `rng.state`; ESLint proíbe `Math.random` no engine; o frontend importa o engine direto do código-fonte TS                                                                                                                                                                                           | Uso simples dentro do `step` sem perder a serialização; sem etapa de build do engine                         |
+| 2026-12-06 | Fase 1 concluída. Compra de pontos: 10 pontos, valores de -1 a +4, custos -1/0/1/2/4/7. Etapa extra de perícias na criação (fixas da classe + escolhidas + extra do humano). Traços raciais como efeitos em dados (`maxHp`, `maxMp`, `extraTrainedSkills`). Zustand adiado para a fase 2, quando o `GameState` existir                                                                                         | Regras simples e orientadas a dados; o estado da UI ainda é pequeno demais para um store                     |
+| 2026-12-06 | Fase 2 concluída. `step` copia o estado (JSON) e nunca o altera; `newGame`/`step`/`availableChoices` aceitam um `SceneLookup` opcional para testes com cenas próprias. Flags são números (ausente = 0). Textos do log gerados no engine (`describeEvent`). Zustand entra como store fino no frontend. Primeira aventura com 9 cenas                                                                            | Engine testável e reutilizável no idle; o validador e um fuzz de 300 partidas aleatórias protegem o conteúdo |
+| 2026-12-06 | Fase 3 concluída. Zonas perto/longe (mudar custa o turno). Exame é ação livre e alimenta um bestiário. Fuga é teste resistido. Habilidades de nível 1 implementadas já (antes da fase 6) e armas e armaduras iniciais como dados da classe (antes da fase 5). Ataque Furtivo vale contra quem ainda não agiu na rodada ou está longe. Descanso único no pátio e um fôlego no corredor. `npm run sim` com `tsx` | Sem as habilidades e a armadura, ladino e arcanista perdiam quase todas as lutas no simulador                |

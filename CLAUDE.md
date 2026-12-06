@@ -17,4 +17,5 @@ Roguelike idle em texto para navegador, com regras d20 inspiradas no Tormenta20.
 - `npm run dev`: servidor de desenvolvimento (http://localhost:5173)
 - `npm test` / `npm run test:watch`: testes do engine (Vitest)
 - `npm run typecheck`, `npm run lint`, `npm run format`
+- `npm run sim`: simulador de combate/balanceamento (veja o topo de `engine/sim/combat.ts`)
 - `npm run build`: versão estática em `frontend/dist/`

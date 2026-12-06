@@ -47,7 +47,7 @@ export function CharacterSheet({ character, preview = false, xp, gold }: Props) 
           {hp} / {stats.maxHp}
         </dd>
         <dt>PM</dt>
-        <dd>
+        <dd className={mp === 0 && stats.maxMp > 0 ? 'low' : ''}>
           {mp} / {stats.maxMp}
         </dd>
         <dt>Defesa</dt>

@@ -8,6 +8,9 @@ export const arcanista: CharacterClass = {
     'a realidade com palavras e gestos: fogo, gelo e relâmpago obedecem à sua vontade.',
   keyAttribute: 'int',
   hp: { initial: 8, perLevel: 2 },
+  startingArmor: null,
+  startingWeapons: { melee: 'bordao', ranged: 'besta-leve' },
+  spells: ['raio-arcano'],
   mpPerLevel: 6,
   skills: {
     fixed: ['misticismo', 'vontade'],
@@ -30,7 +33,9 @@ export const arcanista: CharacterClass = {
       level: 1,
       id: 'magias',
       name: 'Magias',
-      description: 'Conjura magias arcanas gastando PM. Começa conhecendo o Raio Arcano.',
+      description:
+        'Conjura magias gastando PM. Começa com o Raio Arcano: 2d6 de fogo, frio ou ' +
+        'eletricidade, com teste de Misticismo (Inteligência).',
     },
   ],
 };

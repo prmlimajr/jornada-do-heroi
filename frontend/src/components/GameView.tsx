@@ -1,27 +1,39 @@
-import { SKILLS, availableChoices, formatModifier, getAdventure } from '@jornada/engine';
-import type { ChoiceView, GameState } from '@jornada/engine';
+import { availableActions, getAdventure } from '@jornada/engine';
+import type { ActionView, GameState } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import { ChoicePanel, type ChoiceOption } from './ChoicePanel';
+import { CombatPanel } from './CombatPanel';
 import { LogPanel } from './LogPanel';
 
-function toOption(choice: ChoiceView): ChoiceOption {
-  const option: ChoiceOption = { id: choice.id, label: choice.label, disabled: choice.locked };
-  if (choice.check && !choice.locked) {
-    const { skill, bonus, dc } = choice.check;
-    option.detail = `${SKILLS[skill].name} ${formatModifier(bonus)}, CD ${dc}`;
-  }
+function toOption(view: ActionView): ChoiceOption {
+  const option: ChoiceOption = { id: view.id, label: view.label, disabled: view.locked };
+  if (view.detail) option.detail = view.detail;
   return option;
 }
 
 function EndPanel({ game, onRestart }: { game: GameState; onRestart: () => void }) {
   const victory = game.status === 'finished' && game.result === 'victory';
+  const { stats } = game;
   return (
     <div className={`end-panel ${victory ? 'victory' : 'defeat'}`}>
       <h2>{victory ? 'Vitória!' : 'Fim da jornada'}</h2>
-      <p>
-        {getAdventure(game.adventureId)?.name} · {game.turn} ações · {game.xp} XP · {game.gold}{' '}
-        peças de ouro
-      </p>
+      {!victory && stats.deathCause && <p className="death-cause">Causa: {stats.deathCause}.</p>}
+      <dl className="run-summary">
+        <dt>Aventura</dt>
+        <dd>{getAdventure(game.adventureId)?.name}</dd>
+        <dt>Ações</dt>
+        <dd>{game.turn}</dd>
+        <dt>Locais visitados</dt>
+        <dd>{Object.keys(game.sceneVisits).length}</dd>
+        <dt>Combates vencidos</dt>
+        <dd>{stats.combatsWon}</dd>
+        <dt>Inimigos derrotados</dt>
+        <dd>{stats.enemiesDefeated}</dd>
+        <dt>XP</dt>
+        <dd>{game.xp}</dd>
+        <dt>Ouro</dt>
+        <dd>{game.gold}</dd>
+      </dl>
       <button type="button" className="btn btn-primary" onClick={onRestart} autoFocus>
         Criar outro herói
       </button>
@@ -31,7 +43,7 @@ function EndPanel({ game, onRestart }: { game: GameState; onRestart: () => void 
 
 export function GameView({ game }: { game: GameState }) {
   const log = useGameStore((s) => s.log);
-  const choose = useGameStore((s) => s.choose);
+  const act = useGameStore((s) => s.act);
   const reset = useGameStore((s) => s.reset);
 
   return (
@@ -39,7 +51,10 @@ export function GameView({ game }: { game: GameState }) {
       <p className="adventure-title">{getAdventure(game.adventureId)?.name}</p>
       <LogPanel entries={log} />
       {game.status === 'playing' ? (
-        <ChoicePanel choices={availableChoices(game).map(toOption)} onChoose={choose} />
+        <>
+          <CombatPanel game={game} />
+          <ChoicePanel choices={availableActions(game).map(toOption)} onChoose={act} />
+        </>
       ) : (
         <EndPanel game={game} onRestart={reset} />
       )}

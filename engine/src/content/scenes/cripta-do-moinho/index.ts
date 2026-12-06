@@ -15,7 +15,7 @@ import type { Adventure, Scene } from '../../../scenes/types';
  *
  * Flags: dica_pastor, porao_achado, alcapao_aberto, chave, leu_diario, ratos_fora,
  *        runas_lidas, amuleto, respeito.
- * Na fase 3, os ratos (porão) e o moleiro enfeitiçado (câmara) viram combates.
+ * Combates: ratos gigantes (porão), esqueleto (ossuário), Aldo + caveira sussurrante (câmara).
  */
 
 export const criptaDoMoinho: Adventure = {
@@ -69,6 +69,21 @@ export const criptaScenes: Scene[] = [
         label: 'Descer pela portinhola do porão',
         requires: [{ type: 'flag', flag: 'porao_achado' }],
         success: { next: 'cripta.porao' },
+      },
+      {
+        id: 'acampar',
+        label: 'Acampar no pátio e descansar até recuperar as forças',
+        once: true,
+        success: {
+          text:
+            'Você acende uma pequena fogueira longe das frestas verdes e dorme em turnos curtos. ' +
+            'Quando o céu clareia, o corpo dói menos. Mas uma noite assim não se repete: a ' +
+            'coisa lá embaixo sabe que você está aqui.',
+          effects: [
+            { type: 'heal', dice: 'full' },
+            { type: 'restoreMp', dice: 'full' },
+          ],
+        },
       },
       {
         id: 'pastor',
@@ -154,7 +169,7 @@ export const criptaScenes: Scene[] = [
         },
         failure: {
           text: 'A corrente não cede, mas o seu ombro sim. Algo estala, e não é o ferro.',
-          effects: [{ type: 'damage', dice: '1d4' }],
+          effects: [{ type: 'damage', dice: '1d4', cause: 'teimosia contra uma corrente' }],
         },
       },
       {
@@ -265,25 +280,37 @@ export const criptaScenes: Scene[] = [
           ],
         },
         failure: {
-          text: 'Os ratos não se impressionam. Eles avançam, mordendo suas pernas antes de recuar.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          text: 'Os ratos não se impressionam. Dois deles saltam sobre você!',
+          combat: {
+            enemies: [{ monster: 'rato-gigante', count: 2 }],
+            victory: {
+              text: 'O último rato tomba. O resto da ninhada some guinchando pelos buracos da parede.',
+              effects: [{ type: 'setFlag', flag: 'ratos_fora' }],
+            },
+            fled: {
+              text: 'Você sobe a portinhola às pressas e a fecha com o pé. Os guinchos ficam lá embaixo.',
+              next: 'cripta.moinho',
+            },
+          },
         },
       },
       {
         id: 'lutar',
         label: 'Atacar os ratos',
         requires: [{ type: 'not', condition: { type: 'flag', flag: 'ratos_fora' } }],
-        check: { skill: 'luta', dc: 13 },
         success: {
-          text: 'Dois ratos caem sob seus golpes. O resto da ninhada some nos buracos da parede.',
-          effects: [
-            { type: 'setFlag', flag: 'ratos_fora' },
-            { type: 'addXp', amount: 15 },
-          ],
-        },
-        failure: {
-          text: 'Os ratos são rápidos demais. Dentes afiados encontram seu braço.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          text: 'Você avança contra a ninhada. Os dois maiores ratos vêm ao seu encontro.',
+          combat: {
+            enemies: [{ monster: 'rato-gigante', count: 2 }],
+            victory: {
+              text: 'O último rato tomba. O resto da ninhada some guinchando pelos buracos da parede.',
+              effects: [{ type: 'setFlag', flag: 'ratos_fora' }],
+            },
+            fled: {
+              text: 'Você sobe a portinhola às pressas e a fecha com o pé. Os guinchos ficam lá embaixo.',
+              next: 'cripta.moinho',
+            },
+          },
         },
       },
       {
@@ -297,8 +324,18 @@ export const criptaScenes: Scene[] = [
           next: 'cripta.corredor',
         },
         failure: {
-          text: 'Um saco cai com estrondo. A ninhada inteira se vira para você e ataca.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          text: 'Um saco cai com estrondo. A ninhada inteira se vira para você!',
+          combat: {
+            enemies: [{ monster: 'rato-gigante', count: 2 }],
+            victory: {
+              text: 'O último rato tomba. O resto da ninhada some guinchando pelos buracos da parede.',
+              effects: [{ type: 'setFlag', flag: 'ratos_fora' }],
+            },
+            fled: {
+              text: 'Você sobe a portinhola às pressas e a fecha com o pé. Os guinchos ficam lá embaixo.',
+              next: 'cripta.moinho',
+            },
+          },
         },
       },
       {
@@ -325,7 +362,7 @@ export const criptaScenes: Scene[] = [
         },
         failure: {
           text: 'Um degrau cede sob seu peso e você rola até o fim da escada.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          effects: [{ type: 'damage', dice: '1d6', cause: 'uma queda na escada da cripta' }],
           next: 'cripta.corredor',
         },
       },
@@ -340,7 +377,7 @@ export const criptaScenes: Scene[] = [
         },
         failure: {
           text: 'Seu pé encontra o degrau falso. A queda é longa e dolorosa.',
-          effects: [{ type: 'damage', dice: '2d4' }],
+          effects: [{ type: 'damage', dice: '2d4', cause: 'uma queda na escada da cripta' }],
           next: 'cripta.corredor',
         },
       },
@@ -394,6 +431,15 @@ export const criptaScenes: Scene[] = [
         success: { next: 'cripta.camara' },
       },
       {
+        id: 'folego',
+        label: 'Recuperar o fôlego num nicho vazio',
+        once: true,
+        success: {
+          text: 'Você se encosta na pedra fria e respira fundo. O canto não para.',
+          effects: [{ type: 'heal', dice: '1d6' }],
+        },
+      },
+      {
         id: 'sair',
         label: 'Voltar à superfície',
         success: {
@@ -405,32 +451,39 @@ export const criptaScenes: Scene[] = [
   },
   {
     id: 'cripta.ossuario',
-    text:
-      'Crânios empilhados até o teto formam paredes inteiras. No centro, sobre um esqueleto ' +
-      'deitado com as mãos cruzadas, repousa um amuleto de prata com o símbolo de um sol.',
+    text: [
+      {
+        when: [{ type: 'flag', flag: 'amuleto' }],
+        text: 'O ossuário está quieto. Os ossos do guardião continuam espalhados pelo chão.',
+      },
+      {
+        text:
+          'Crânios empilhados até o teto formam paredes inteiras. No centro, sobre um esqueleto ' +
+          'deitado com as mãos cruzadas, repousa um amuleto de prata com o símbolo de um sol.',
+      },
+    ],
     choices: [
       {
         id: 'amuleto',
         label: 'Pegar o amuleto de prata',
-        once: true,
-        check: { skill: 'reflexos', dc: 13 },
+        requires: [{ type: 'not', condition: { type: 'flag', flag: 'amuleto' } }],
         success: {
           text:
-            'Ao erguer o amuleto, uma pilha de crânios desaba. Você salta para trás a tempo, com ' +
-            'o amuleto na mão. Ele está morno, como se tivesse vida própria.',
-          effects: [
-            { type: 'setFlag', flag: 'amuleto' },
-            { type: 'addXp', amount: 10 },
-          ],
-        },
-        failure: {
-          text:
-            'Ao erguer o amuleto, uma pilha de crânios desaba sobre você. Machucado, mas com o ' +
-            'amuleto na mão.',
-          effects: [
-            { type: 'setFlag', flag: 'amuleto' },
-            { type: 'damage', dice: '1d4' },
-          ],
+            'Seus dedos mal tocam a prata quando o esqueleto agarra seu pulso. Ossos estalam, ' +
+            'uma espada enferrujada sai da bainha podre, e o guardião se levanta.',
+          combat: {
+            enemies: [{ monster: 'esqueleto' }],
+            victory: {
+              text:
+                'O esqueleto desmorona numa pilha de ossos que não se move mais. O amuleto agora ' +
+                'é seu. Ele está morno, como se tivesse vida própria.',
+              effects: [{ type: 'setFlag', flag: 'amuleto' }],
+            },
+            fled: {
+              text: 'Você corre para o corredor. O guardião não o segue: volta a se deitar.',
+              next: 'cripta.corredor',
+            },
+          },
         },
       },
       {
@@ -474,7 +527,7 @@ export const criptaScenes: Scene[] = [
         },
         failure: {
           text: 'Aldo hesita, mas a caveira sussurra mais alto, e ele avança contra você.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          effects: [{ type: 'damage', dice: '1d6', cause: 'o castiçal de Aldo' }],
         },
       },
       {
@@ -488,21 +541,52 @@ export const criptaScenes: Scene[] = [
           next: 'cripta.final',
         },
         failure: {
-          text: 'Aldo se vira com os olhos verdes e vazios e acerta você com um castiçal.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          text:
+            'Aldo se vira com os olhos verdes e vazios e ergue um castiçal. No altar, a caveira ' +
+            'começa a brilhar.',
+          combat: {
+            enemies: [
+              { monster: 'aldo-enfeiticado', id: 'aldo' },
+              { monster: 'caveira-sussurrante', id: 'caveira', distance: 'longe' },
+            ],
+            victoryWhen: ['caveira'],
+            victory: {
+              text:
+                'A caveira se parte com um grito que você sente nos dentes. A luz verde se apaga, ' +
+                'e Aldo cai de joelhos, livre, sem lembrar de nada.',
+              next: 'cripta.final',
+            },
+            fled: {
+              text: 'Você recua para o corredor. O canto recomeça às suas costas.',
+              next: 'cripta.corredor',
+            },
+          },
         },
       },
       {
         id: 'golpear',
-        label: 'Avançar e despedaçar a caveira',
-        check: { skill: 'luta', dc: 14 },
+        label: 'Atacar a caveira',
         success: {
-          text: 'Você passa por Aldo e golpeia a caveira, que explode em fragmentos de osso e luz.',
-          next: 'cripta.final',
-        },
-        failure: {
-          text: 'Aldo se joga no caminho e a caveira cospe uma chama verde que queima sua pele.',
-          effects: [{ type: 'damage', dice: '1d8' }],
+          text:
+            'Você saca sua arma. Aldo se levanta de um salto para proteger a caveira, que flutua ' +
+            'acima do altar e começa a brilhar.',
+          combat: {
+            enemies: [
+              { monster: 'aldo-enfeiticado', id: 'aldo' },
+              { monster: 'caveira-sussurrante', id: 'caveira', distance: 'longe' },
+            ],
+            victoryWhen: ['caveira'],
+            victory: {
+              text:
+                'A caveira se parte com um grito que você sente nos dentes. A luz verde se apaga, ' +
+                'e Aldo cai de joelhos, livre, sem lembrar de nada.',
+              next: 'cripta.final',
+            },
+            fled: {
+              text: 'Você recua para o corredor. O canto recomeça às suas costas.',
+              next: 'cripta.corredor',
+            },
+          },
         },
       },
       {
@@ -528,7 +612,7 @@ export const criptaScenes: Scene[] = [
         },
         failure: {
           text: 'A magia escapa do seu controle e volta contra você numa descarga gelada.',
-          effects: [{ type: 'damage', dice: '1d6' }],
+          effects: [{ type: 'damage', dice: '1d6', cause: 'um encantamento que saiu errado' }],
         },
       },
       {

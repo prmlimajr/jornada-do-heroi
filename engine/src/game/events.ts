@@ -1,5 +1,6 @@
 import type { SkillId } from '../character/skills';
 import { SKILLS } from '../character/skills';
+import { DAMAGE_TYPE_NAMES, type DamageType } from '../combat/types';
 
 /** Tudo o que aconteceu num `step`, em ordem. A UI transforma em log. */
 export type GameEvent =
@@ -17,8 +18,36 @@ export type GameEvent =
   | { type: 'gold'; amount: number; total: number }
   | { type: 'damage'; amount: number; hp: number; maxHp: number }
   | { type: 'heal'; amount: number; hp: number; maxHp: number }
-  | { type: 'death'; name: string }
-  | { type: 'adventureEnd'; result: 'victory' | 'retreat' };
+  | { type: 'mp'; amount: number; mp: number; maxMp: number }
+  | { type: 'death'; name: string; cause: string }
+  | { type: 'adventureEnd'; result: 'victory' | 'retreat' }
+  | { type: 'combatStart'; enemies: string[] }
+  | { type: 'initiative'; order: string[] }
+  | {
+      type: 'attack';
+      /** "Você" ou "O rato gigante 1". */
+      attacker: string;
+      /** "o rato gigante 1" ou "você". */
+      target: string;
+      /** "a espada longa", "uma mordida". */
+      weapon: string;
+      byHero: boolean;
+      natural: number;
+      bonus: number;
+      total: number;
+      defense: number;
+      hit: boolean;
+      crit: boolean;
+      damage: number;
+      damageType: DamageType;
+      /** Notas como "furtivo", "especial, 1 PM". */
+      notes: string[];
+      targetHp: number;
+      targetMaxHp: number;
+    }
+  | { type: 'enemyDown'; name: string }
+  | { type: 'discovery'; text: string }
+  | { type: 'combatEnd'; result: 'victory' | 'fled' };
 
 const signed = (n: number) => (n < 0 ? `− ${-n}` : `+ ${n}`);
 
@@ -42,11 +71,45 @@ export function describeEvent(event: GameEvent): string {
       return `Você sofre ${event.amount} de dano. PV ${event.hp}/${event.maxHp}.`;
     case 'heal':
       return `Você recupera ${event.amount} PV. PV ${event.hp}/${event.maxHp}.`;
+    case 'mp':
+      return `Você recupera ${event.amount} PM. PM ${event.mp}/${event.maxMp}.`;
     case 'death':
-      return `${event.name} tomba e não se levanta mais. A jornada termina aqui.`;
+      return `${event.name} cai e não se levanta mais. A jornada termina aqui.`;
     case 'adventureEnd':
       return event.result === 'victory'
         ? 'Aventura concluída!'
         : 'Você deixa a aventura para trás, por enquanto.';
+    case 'combatStart':
+      return `Combate! ${capitalize(listNames(event.enemies))}.`;
+    case 'initiative':
+      return `Iniciativa: ${event.order.join(', ')}.`;
+    case 'attack': {
+      const roll = `${event.natural} ${signed(event.bonus)} = ${event.total} contra Defesa ${event.defense}`;
+      const notes = event.notes.length ? ` (${event.notes.join(', ')})` : '';
+      const head = `${event.attacker} ataca ${event.target} com ${event.weapon}${notes}: ${roll}`;
+      if (!event.hit) return `${head}, erro.`;
+      const type = DAMAGE_TYPE_NAMES[event.damageType];
+      const hitText = event.crit ? 'acerto crítico!' : 'acerto!';
+      const pv = `PV ${event.targetHp}/${event.targetMaxHp}`;
+      if (event.damage === 0) return `${head}, ${hitText} O golpe não causa dano.`;
+      return event.byHero
+        ? `${head}, ${hitText} ${event.damage} de dano de ${type}.`
+        : `${head}, ${hitText} Você sofre ${event.damage} de dano de ${type}. ${pv}.`;
+    }
+    case 'enemyDown':
+      return `${capitalize(event.name)} está fora de combate.`;
+    case 'discovery':
+      return event.text;
+    case 'combatEnd':
+      return event.result === 'victory' ? 'Vitória no combate!' : 'Você escapa do combate.';
   }
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
 }

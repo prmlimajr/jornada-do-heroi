@@ -1,5 +1,16 @@
 import { parseDice } from '../core/dice';
-import type { Condition, Effect, Scene } from './types';
+import { getMonster } from '../content/monsters';
+import type { Condition, Effect, Outcome, Scene } from './types';
+
+/** Todos os `next` de um resultado, incluindo os de vitória/fuga de combates aninhados. */
+function outcomeTargets(outcome: Outcome | undefined): string[] {
+  if (!outcome) return [];
+  const targets = outcome.next ? [outcome.next] : [];
+  if (outcome.combat) {
+    targets.push(...outcomeTargets(outcome.combat.victory), ...outcomeTargets(outcome.combat.fled));
+  }
+  return targets;
+}
 
 /**
  * Validador de conteúdo. Devolve a lista de problemas (vazia = ok).
@@ -28,11 +39,13 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
   const visitEffects = (effects: readonly Effect[] | undefined, where: string) => {
     for (const e of effects ?? []) {
       if (e.type === 'setFlag') flagsSet.add(e.flag);
-      if (e.type === 'damage' || (e.type === 'heal' && e.dice !== 'full')) {
+      const dice =
+        e.type === 'damage' || e.type === 'heal' || e.type === 'restoreMp' ? e.dice : null;
+      if (dice !== null && dice !== 'full') {
         try {
-          parseDice(e.dice);
+          parseDice(dice);
         } catch {
-          problems.push(`${where}: dados inválidos "${e.dice}"`);
+          problems.push(`${where}: dados inválidos "${dice}"`);
         }
       }
     }
@@ -40,6 +53,32 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
 
   const checkNext = (next: string | undefined, where: string) => {
     if (next !== undefined && !byId.has(next)) problems.push(`${where}: cena "${next}" não existe`);
+  };
+
+  const visitOutcome = (outcome: Outcome | undefined, where: string): void => {
+    if (!outcome) return;
+    visitEffects(outcome.effects, where);
+    checkNext(outcome.next, where);
+    const combat = outcome.combat;
+    if (!combat) return;
+    if (outcome.next) problems.push(`${where}: "next" é ignorado quando há combate`);
+    if (combat.enemies.length === 0) problems.push(`${where}: combate sem inimigos`);
+    const instanceIds: string[] = [];
+    for (const enemy of combat.enemies) {
+      const monster = getMonster(enemy.monster);
+      if (!monster) problems.push(`${where}: monstro "${enemy.monster}" não existe`);
+      const count = enemy.count ?? 1;
+      if (count < 1) problems.push(`${where}: quantidade inválida de "${enemy.monster}"`);
+      for (let i = 1; i <= count; i++) {
+        const base = enemy.id ?? enemy.monster;
+        instanceIds.push(enemy.id && count === 1 ? enemy.id : `${base}-${i}`);
+      }
+    }
+    for (const id of combat.victoryWhen ?? []) {
+      if (!instanceIds.includes(id)) problems.push(`${where}: victoryWhen "${id}" não existe`);
+    }
+    visitOutcome(combat.victory, `${where} (vitória)`);
+    visitOutcome(combat.fled, `${where} (fuga)`);
   };
 
   for (const scene of scenes) {
@@ -68,11 +107,8 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
       ids.add(choice.id);
       if (choice.check && !choice.failure) problems.push(`${cw}: teste sem resultado de falha`);
       visitConditions(choice.requires, cw);
-      for (const outcome of [choice.success, choice.failure]) {
-        if (!outcome) continue;
-        visitEffects(outcome.effects, cw);
-        checkNext(outcome.next, cw);
-      }
+      visitOutcome(choice.success, cw);
+      visitOutcome(choice.failure, `${cw} (falha)`);
     }
   }
 
@@ -88,8 +124,8 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     if (reached.has(id)) continue;
     reached.add(id);
     for (const choice of byId.get(id)?.choices ?? []) {
-      for (const outcome of [choice.success, choice.failure]) {
-        if (outcome?.next && byId.has(outcome.next)) queue.push(outcome.next);
+      for (const next of [...outcomeTargets(choice.success), ...outcomeTargets(choice.failure)]) {
+        if (byId.has(next)) queue.push(next);
       }
     }
   }

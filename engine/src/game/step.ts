@@ -6,7 +6,11 @@ import { Rng, createRngState } from '../core/rng';
 import { getAdventure, getScene } from '../content/scenes';
 import { evaluateAll } from '../scenes/conditions';
 import { applyEffects } from '../scenes/effects';
-import type { Choice, Scene, SceneLookup } from '../scenes/types';
+import type { Choice, Outcome, Scene, SceneLookup } from '../scenes/types';
+import { heroAction, requireMonster, startCombat, type CombatStatus } from '../combat/combat';
+import { combatActions, type ActionView } from '../combat/actions';
+import { formatModifier } from '../character/attributes';
+import { SKILLS } from '../character/skills';
 import type { GameEvent } from './events';
 import { SAVE_VERSION, type GameState, type PlayerAction } from './state';
 
@@ -83,6 +87,9 @@ export function newGame(
     status: 'playing',
     result: null,
     turn: 0,
+    combat: null,
+    bestiary: {},
+    stats: { enemiesDefeated: 0, combatsWon: 0, deathCause: null },
   };
   const rng = new Rng(state.rng);
   const events: GameEvent[] = [];
@@ -117,6 +124,76 @@ export function availableChoices(state: GameState, lookup: SceneLookup = getScen
     });
 }
 
+/** Texto, efeitos e então combate ou mudança de cena. */
+function resolveOutcome(
+  outcome: Outcome,
+  state: GameState,
+  rng: Rng,
+  events: GameEvent[],
+  lookup: SceneLookup,
+): void {
+  if (outcome.text) events.push({ type: 'narration', text: outcome.text });
+  applyEffects(outcome.effects, state, rng, events);
+  if (state.status !== 'playing') return;
+  if (outcome.combat) {
+    const status = startCombat(outcome.combat, state, rng, events);
+    finishCombatIfOver(status, state, rng, events, lookup);
+    return;
+  }
+  if (outcome.next) enterScene(outcome.next, state, rng, events, lookup);
+}
+
+function finishCombatIfOver(
+  status: CombatStatus,
+  state: GameState,
+  rng: Rng,
+  events: GameEvent[],
+  lookup: SceneLookup,
+): void {
+  if (status === 'ongoing') return;
+  const combat = state.combat;
+  state.combat = null;
+  if (status === 'dead' || !combat) return;
+
+  events.push({ type: 'combatEnd', result: status });
+  if (status === 'victory') {
+    state.stats.combatsWon += 1;
+    const xp = combat.enemies.reduce((sum, e) => sum + requireMonster(e.monsterId).xp, 0);
+    resolveOutcome(
+      {
+        ...combat.spec.victory,
+        effects: [{ type: 'addXp', amount: xp }, ...(combat.spec.victory.effects ?? [])],
+      },
+      state,
+      rng,
+      events,
+      lookup,
+    );
+  } else {
+    resolveOutcome(combat.spec.fled ?? {}, state, rng, events, lookup);
+  }
+}
+
+/** Escolhas de cena como ações genéricas (mesmo formato das ações de combate). */
+function sceneActions(state: GameState, lookup: SceneLookup): ActionView[] {
+  return availableChoices(state, lookup).map((choice) => ({
+    id: choice.id,
+    label: choice.label,
+    detail:
+      choice.check && !choice.locked
+        ? `${SKILLS[choice.check.skill].name} ${formatModifier(choice.check.bonus)}, CD ${choice.check.dc}`
+        : null,
+    locked: choice.locked,
+    action: { type: 'choose', choiceId: choice.id },
+  }));
+}
+
+/** Tudo o que o jogador pode fazer agora, seja numa cena ou num combate. */
+export function availableActions(state: GameState, lookup: SceneLookup = getScene): ActionView[] {
+  if (state.status !== 'playing') return [];
+  return state.combat ? combatActions(state) : sceneActions(state, lookup);
+}
+
 /** Aplica uma ação do jogador e devolve o novo estado + o que aconteceu. Não altera `state`. */
 export function step(
   state: GameState,
@@ -130,37 +207,43 @@ export function step(
   const rng = new Rng(next.rng);
   const events: GameEvent[] = [];
 
-  switch (action.type) {
-    case 'choose': {
-      const scene = requireScene(next.sceneId, lookup);
-      const choice = scene.choices.find((c) => c.id === action.choiceId);
-      if (!choice || !isVisible(choice, next) || !evaluateAll(choice.requires, next)) {
-        throw new InvalidActionError(`Escolha indisponível: ${action.choiceId}`);
-      }
-      if (choice.once) next.usedChoices.push(choiceKey(scene.id, choice.id));
-
-      let outcome = choice.success;
-      if (choice.check) {
-        const r = skillCheck(next.character, choice.check.skill, rng, choice.check.dc);
-        events.push({
-          type: 'check',
-          skill: r.skill,
-          natural: r.natural,
-          bonus: r.bonus,
-          total: r.total,
-          dc: choice.check.dc,
-          success: r.success === true,
-        });
-        if (!r.success) outcome = choice.failure ?? choice.success;
-      }
-
-      if (outcome.text) events.push({ type: 'narration', text: outcome.text });
-      applyEffects(outcome.effects, next, rng, events);
-      if (next.status === 'playing' && outcome.next) {
-        enterScene(outcome.next, next, rng, events, lookup);
-      }
-      break;
+  if (next.combat) {
+    if (action.type === 'choose') {
+      throw new InvalidActionError('Durante o combate só valem ações de combate.');
     }
+    let status: CombatStatus;
+    try {
+      status = heroAction(action, next, rng, events);
+    } catch (error) {
+      throw new InvalidActionError((error as Error).message);
+    }
+    finishCombatIfOver(status, next, rng, events, lookup);
+  } else {
+    if (action.type !== 'choose') {
+      throw new InvalidActionError('Não há combate em andamento.');
+    }
+    const scene = requireScene(next.sceneId, lookup);
+    const choice = scene.choices.find((c) => c.id === action.choiceId);
+    if (!choice || !isVisible(choice, next) || !evaluateAll(choice.requires, next)) {
+      throw new InvalidActionError(`Escolha indisponível: ${action.choiceId}`);
+    }
+    if (choice.once) next.usedChoices.push(choiceKey(scene.id, choice.id));
+
+    let outcome = choice.success;
+    if (choice.check) {
+      const r = skillCheck(next.character, choice.check.skill, rng, choice.check.dc);
+      events.push({
+        type: 'check',
+        skill: r.skill,
+        natural: r.natural,
+        bonus: r.bonus,
+        total: r.total,
+        dc: choice.check.dc,
+        success: r.success === true,
+      });
+      if (!r.success) outcome = choice.failure ?? choice.success;
+    }
+    resolveOutcome(outcome, next, rng, events, lookup);
   }
 
   next.turn += 1;

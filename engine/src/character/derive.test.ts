@@ -38,7 +38,7 @@ describe('derivados', () => {
       const s = deriveStats(c);
       expect(s.maxHp).toBe(23); // 20 + Con 3
       expect(s.maxMp).toBe(3);
-      expect(s.defense).toBe(12); // 10 + Des 2
+      expect(s.defense).toBe(16); // 10 + Des 2 + camisão de cota 4
     });
 
     it('calcula perícias treinadas e não treinadas', () => {

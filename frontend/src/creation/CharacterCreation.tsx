@@ -25,9 +25,10 @@ export interface StepProps {
 
 interface Props extends StepProps {
   onCreate: () => void;
+  onCancel: () => void;
 }
 
-export function CharacterCreation({ draft, onChange, onCreate }: Props) {
+export function CharacterCreation({ draft, onChange, onCreate, onCancel }: Props) {
   const [index, setIndex] = useState(0);
   const step = STEPS[index]!;
   const errors = validateDraft(draft);
@@ -72,10 +73,9 @@ export function CharacterCreation({ draft, onChange, onCreate }: Props) {
         <button
           type="button"
           className="btn"
-          onClick={() => setIndex(index - 1)}
-          disabled={index === 0}
+          onClick={() => (index === 0 ? onCancel() : setIndex(index - 1))}
         >
-          Voltar
+          {index === 0 ? 'Cancelar' : 'Voltar'}
         </button>
         <button
           type="button"

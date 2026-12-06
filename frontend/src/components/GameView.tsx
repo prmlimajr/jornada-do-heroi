@@ -11,7 +11,13 @@ function toOption(view: ActionView): ChoiceOption {
   return option;
 }
 
-function EndPanel({ game, onRestart }: { game: GameState; onRestart: () => void }) {
+interface EndPanelProps {
+  game: GameState;
+  onNewRun: () => void;
+  onHome: () => void;
+}
+
+function EndPanel({ game, onNewRun, onHome }: EndPanelProps) {
   const victory = game.status === 'finished' && game.result === 'victory';
   const { stats } = game;
   return (
@@ -34,9 +40,15 @@ function EndPanel({ game, onRestart }: { game: GameState; onRestart: () => void 
         <dt>Ouro</dt>
         <dd>{game.gold}</dd>
       </dl>
-      <button type="button" className="btn btn-primary" onClick={onRestart} autoFocus>
-        Criar outro herói
-      </button>
+      <p className="muted">A jornada foi registrada no Salão dos Heróis.</p>
+      <div className="end-actions">
+        <button type="button" className="btn btn-primary" onClick={onNewRun} autoFocus>
+          Nova jornada
+        </button>
+        <button type="button" className="btn" onClick={onHome}>
+          Voltar ao início
+        </button>
+      </div>
     </div>
   );
 }
@@ -44,7 +56,8 @@ function EndPanel({ game, onRestart }: { game: GameState; onRestart: () => void 
 export function GameView({ game }: { game: GameState }) {
   const log = useGameStore((s) => s.log);
   const act = useGameStore((s) => s.act);
-  const reset = useGameStore((s) => s.reset);
+  const newRun = useGameStore((s) => s.newRun);
+  const goHome = useGameStore((s) => s.goHome);
 
   return (
     <>
@@ -56,7 +69,7 @@ export function GameView({ game }: { game: GameState }) {
           <ChoicePanel choices={availableActions(game).map(toOption)} onChoose={act} />
         </>
       ) : (
-        <EndPanel game={game} onRestart={reset} />
+        <EndPanel game={game} onNewRun={newRun} onHome={() => void goHome()} />
       )}
     </>
   );

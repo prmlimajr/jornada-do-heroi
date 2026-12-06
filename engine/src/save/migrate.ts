@@ -1,0 +1,107 @@
+import { getClass } from '../content/classes';
+import { getMonster } from '../content/monsters';
+import { getRace } from '../content/races';
+import { getScene } from '../content/scenes';
+import { SAVE_VERSION, type GameState } from '../game/state';
+
+export class SaveError extends Error {
+  override name = 'SaveError';
+}
+
+/** Leva um GameState cru da versão N para N+1. Recebe e devolve objetos JSON. */
+export type Migration = (data: Record<string, unknown>) => Record<string, unknown>;
+
+/**
+ * Migrações do GameState. `MIGRATIONS[i]` leva da versão i+1 para i+2.
+ * Ao mudar o formato do GameState: incremente SAVE_VERSION (game/state.ts), adicione a
+ * migração aqui e um teste em migrate.test.ts.
+ */
+export const MIGRATIONS: readonly Migration[] = [];
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Aplica as migrações necessárias e devolve o estado na versão atual. */
+export function migrateState(
+  raw: unknown,
+  migrations: readonly Migration[] = MIGRATIONS,
+  target: number = SAVE_VERSION,
+): GameState {
+  if (!isObject(raw)) throw new SaveError('Save inválido: não é um objeto.');
+  const version = raw.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new SaveError('Save inválido: versão ausente.');
+  }
+  if (version > target) {
+    throw new SaveError(
+      `Este save é de uma versão mais nova do jogo (${version}; o jogo está na ${target}).`,
+    );
+  }
+  let data: Record<string, unknown> = structuredCopy(raw);
+  for (let v = version; v < target; v++) {
+    const migration = migrations[v - 1];
+    if (!migration) throw new SaveError(`Falta a migração da versão ${v} para ${v + 1}.`);
+    data = { ...migration(data), version: v + 1 };
+  }
+  checkShape(data);
+  return data as unknown as GameState;
+}
+
+const structuredCopy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** Confere os campos essenciais. Não é exaustivo: pega saves truncados ou de outro jogo. */
+function checkShape(d: Record<string, unknown>): void {
+  const fail = (field: string) => {
+    throw new SaveError(`Save inválido: campo "${field}" ausente ou errado.`);
+  };
+  const c = d.character;
+  if (!isObject(c)) return fail('character');
+  for (const key of ['name', 'raceId', 'classId'] as const) {
+    if (typeof c[key] !== 'string') fail(`character.${key}`);
+  }
+  for (const key of ['level', 'hp', 'mp'] as const) {
+    if (typeof c[key] !== 'number') fail(`character.${key}`);
+  }
+  if (!isObject(c.baseAttributes)) fail('character.baseAttributes');
+  if (!Array.isArray(c.trainedSkills)) fail('character.trainedSkills');
+  if (!Array.isArray(c.raceAttributeChoices)) fail('character.raceAttributeChoices');
+  if (!isObject(d.rng) || typeof d.rng.s !== 'number') fail('rng');
+  for (const key of ['adventureId', 'sceneId', 'status'] as const) {
+    if (typeof d[key] !== 'string') fail(key);
+  }
+  for (const key of ['xp', 'gold', 'turn'] as const) {
+    if (typeof d[key] !== 'number') fail(key);
+  }
+  for (const key of ['sceneVisits', 'flags', 'bestiary', 'stats'] as const) {
+    if (!isObject(d[key])) fail(key);
+  }
+  if (!Array.isArray(d.usedChoices)) fail('usedChoices');
+  if (d.combat !== null && !isObject(d.combat)) fail('combat');
+}
+
+/**
+ * Confere se o save ainda bate com o conteúdo do jogo (cenas, raças, classes, monstros).
+ * Devolve a lista de problemas; vazia = ok.
+ */
+export function checkContent(state: GameState): string[] {
+  const problems: string[] = [];
+  if (!getRace(state.character.raceId))
+    problems.push(`Raça "${state.character.raceId}" não existe mais.`);
+  if (!getClass(state.character.classId)) {
+    problems.push(`Classe "${state.character.classId}" não existe mais.`);
+  }
+  if (!getScene(state.sceneId)) problems.push(`Cena "${state.sceneId}" não existe mais.`);
+  for (const enemy of state.combat?.enemies ?? []) {
+    if (!getMonster(enemy.monsterId))
+      problems.push(`Monstro "${enemy.monsterId}" não existe mais.`);
+  }
+  return problems;
+}
+
+/** Migra e confere o conteúdo. Lança SaveError se o save não puder ser usado. */
+export function loadState(raw: unknown): GameState {
+  const state = migrateState(raw);
+  const problems = checkContent(state);
+  if (problems.length > 0) throw new SaveError(problems.join(' '));
+  return state;
+}

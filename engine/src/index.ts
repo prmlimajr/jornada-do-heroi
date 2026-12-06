@@ -114,3 +114,20 @@ export {
 } from './combat/attack';
 export { MONSTERS, getMonster } from './content/monsters';
 export { WEAPONS, getWeapon } from './content/weapons';
+
+// Save
+export type { Backup, LogLine, Profile, RunRecord, RunSummary } from './save/types';
+export { MAX_LOG_LINES, MAX_SNAPSHOTS, BACKUP_FORMAT } from './save/types';
+export { SaveError, migrateState, checkContent, loadState, MIGRATIONS } from './save/migrate';
+export type { Migration } from './save/migrate';
+export {
+  newProfile,
+  makeRunRecord,
+  loadRunRecord,
+  summarizeRun,
+  recordEnding,
+  createBackup,
+  parseBackup,
+  mergeProfiles,
+} from './save/records';
+export type { ParsedBackup } from './save/records';

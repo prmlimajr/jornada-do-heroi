@@ -46,6 +46,12 @@ body {
   flex-direction: column;
 }
 
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
 .app-header h1 {
   margin: 0 0 1rem;
   font-size: 1.6rem;
@@ -638,4 +644,136 @@ body {
 .run-summary dd {
   margin: 0;
   font-weight: bold;
+}
+
+/* ---------- Tela inicial ---------- */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  min-height: 0;
+  padding-bottom: 1rem;
+}
+
+.home-section {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+}
+
+.home-section h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.home-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.run-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.run-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.9rem;
+  background: var(--bg);
+}
+
+.run-card p {
+  margin: 0.1rem 0 0;
+}
+
+.run-card.broken {
+  border-color: var(--danger);
+}
+
+.run-meta {
+  font-size: 0.85rem;
+}
+
+.run-actions,
+.backup-actions,
+.end-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.end-actions {
+  justify-content: center;
+}
+
+.totals {
+  margin-top: 0;
+  color: var(--roll);
+}
+
+.hall {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.hall th,
+.hall td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.hall thead th {
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.hall tr.dead td:nth-child(3) {
+  color: var(--danger);
+}
+
+.hall tr.victory td:nth-child(3) {
+  color: var(--success);
+}
+
+.file-btn {
+  display: inline-block;
+}
+
+.file-btn input {
+  display: none;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--roll);
+  font-size: 0.9rem;
+}
+
+.notice-error {
+  border-color: var(--danger);
+  color: var(--danger);
 }

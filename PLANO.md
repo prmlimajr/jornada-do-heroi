@@ -1,0 +1,449 @@
+# Jornada do Herói — Plano de Desenvolvimento
+
+> Documento vivo. Ele guia o desenvolvimento incremental do jogo. Antes de cada sessão de trabalho,
+> leia este arquivo, escolha a próxima tarefa não marcada da fase atual e, ao terminar, marque-a
+> e registre decisões novas na seção 9.
+>
+> Requisitos de produto: [requisitos.md](requisitos.md).
+
+---
+
+## 1. Visão
+
+Roguelike idle **baseado em texto**, jogado no navegador, com regras inspiradas no sistema d20 do
+Tormenta20. O jogador cria um herói de nível 1 e explora o mundo: atravessa masmorras, enfrenta
+monstros e encontra tesouros. Cada cena é descrita em texto e o jogador escolhe o que fazer
+(caminhos, ações, diálogos). Ao subir de nível, o herói fica mais forte. Quando morre, a jornada
+termina (roguelike), mas deixa um **legado** que fortalece as próximas.
+
+### Pilares
+
+1. **Escolhas significativas.** Toda cena oferece de 2 a 5 opções com consequências claras ou intuíveis.
+2. **Uma rolagem resolve.** A incerteza vem do d20 (teste + bônus contra uma CD). As regras são simples e visíveis no log.
+3. **Progresso sempre.** Mesmo quando o herói morre ou o jogo está no modo idle, algo avança (XP, ouro, legado, conquistas).
+4. **Conteúdo orientado a dados.** Cenas, monstros, itens e eventos ficam em arquivos de dados, não espalhados pelo código.
+
+### Nota sobre propriedade intelectual
+
+O jogo é de **uso pessoal**: não será publicado nem monetizado. As mecânicas do sistema (d20,
+atributos, CD, Defesa, PV/PM, perícias e poderes) servem de base. Os textos do jogo são escritos
+com palavras próprias, sem transcrever trechos dos livros. Se um dia o jogo for publicado, revise
+nomes e cenário antes.
+
+---
+
+## 2. Decisões técnicas
+
+| Tema             | Decisão                                                                                                              | Motivo                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Linguagem        | TypeScript (strict) em todo o projeto                                                                                | Tipos para estados complexos de jogo                         |
+| Frontend         | Vite + React                                                                                                         | Rápido e simples. A UI é basicamente texto, botões e painéis |
+| Estado na UI     | Zustand (um store fino que só chama o engine)                                                                        | Toda a lógica fica no engine                                 |
+| Engine           | Pacote TS **puro**, sem DOM e sem React                                                                              | Testável, reutilizável no modo idle, no simulador e na API   |
+| Testes           | Vitest                                                                                                               | Mesma toolchain do Vite                                      |
+| Aleatoriedade    | PRNG com seed (mulberry32), guardado no estado                                                                       | Saves reproduzíveis, testes determinísticos, depuração       |
+| Save             | IndexedDB no navegador (via `idb`), versionado com migrações, + exportar/importar `.json` (fase 4). Veja a seção 2.1 | Sem servidor nem banco de dados; jogo pessoal                |
+| Backend (`api/`) | **Não previsto.** Só se um dia for preciso jogar em vários dispositivos (fase 14, opcional)                          | O navegador guarda tudo                                      |
+| Estilo           | CSS simples com variáveis, tema "pergaminho" claro/escuro                                                            | Foco no texto                                                |
+
+### Estrutura do repositório (npm workspaces)
+
+```
+jornada/
+  PLANO.md            ← este arquivo
+  requisitos.md
+  package.json        ← workspaces: engine, frontend, api
+  engine/             ← regras + conteúdo + simulador (TS puro)
+    src/
+      core/           rng.ts, dice.ts, checks.ts
+      character/      atributos, raças, classes, derivados, progressão
+      combat/         turnos, ações, IA dos inimigos
+      scenes/         motor de cenas, condições, efeitos
+      world/          mapa, masmorras procedurais, eventos
+      items/          inventário, equipamento, crafting
+      idle/           políticas automáticas, progresso offline
+      meta/           legado, conquistas, dificuldade
+      save/           serialização, versões, migrações
+      content/        dados: monstros, itens, cenas, tabelas (JSON/TS)
+      index.ts        API pública do engine
+    sim/              scripts de balanceamento headless
+  frontend/           Vite + React
+  api/                (fase 14)
+```
+
+### 2.1 Dados do jogador sem servidor
+
+Tudo fica no próprio navegador, no **IndexedDB**: um banco de dados embutido em todo navegador
+moderno, com centenas de MB de espaço (o `localStorage` só guarda uns 5 MB, de forma síncrona).
+Usamos a biblioteca `idb` (pequena, com Promises), isolada atrás de uma interface `Storage` no
+frontend para que o engine não saiba onde os dados moram.
+
+| Store (tabela) | Chave       | Conteúdo                                                                                                                              |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `profile`      | `'main'`    | Dados que sobrevivem à morte: pontos de legado, desbloqueios, conquistas, configurações, estatísticas gerais                          |
+| `runs`         | `runId`     | Jornadas **em andamento**: o `GameState` completo + metadados (nome do herói, classe, nível, `updatedAt`). Cada jornada ocupa um slot |
+| `history`      | `runId`     | Jornadas **encerradas** (morte ou final): resumo para o "Salão dos Heróis" (nível, causa da morte, final, data)                       |
+| `snapshots`    | `runId + n` | Últimos 3 autosaves de cada jornada, para desfazer um save corrompido                                                                 |
+
+- **Várias partidas:** cada herói vivo é um registro em `runs`. A tela inicial lista os slots
+  (continuar, apagar, nova jornada) e o "Salão dos Heróis" com o histórico.
+- **Autosave** após cada `step` relevante (fim de cena, fim de combate). Como o estado é JSON puro, salvar é uma escrita só.
+- **Backup e transferência:** "Exportar tudo" gera um `.json` com `profile`, `runs` e `history`;
+  "Importar" faz o caminho inverso. É assim que se leva o jogo para outro computador.
+- **Proteção contra perda:** chamar `navigator.storage.persist()` para o navegador não apagar os dados
+  por falta de espaço, e lembrar o jogador de exportar um backup de tempos em tempos. Limpar os dados
+  do site no navegador **apaga os saves**; o backup `.json` é a defesa.
+- **Versões:** todo registro tem `version`; ao carregar, as migrações levam o dado até a versão atual.
+
+### Arquitetura do engine: redutor puro
+
+Todo o jogo passa por uma única função:
+
+```ts
+step(state: GameState, action: PlayerAction): { state: GameState; events: GameEvent[] }
+```
+
+- `GameState` é serializável (JSON puro) e contém o estado do RNG.
+- `PlayerAction` pode ser `{ type: 'choose', choiceId }`, `{ type: 'attack', targetId }`,
+  `{ type: 'useItem', itemId }` etc.
+- `GameEvent[]` alimenta o **log narrativo** da UI ("Você rola 14 + 3 = 17 contra Defesa 15: acerto!").
+- O modo idle e o simulador usam o mesmo `step`, mas uma **política** escolhe a ação no lugar do jogador.
+- Para salvar, basta serializar o `GameState`. Para depurar, basta reproduzir a sequência de ações.
+
+---
+
+## 3. Regras do jogo (versão simplificada inspirada no d20)
+
+### Personagem
+
+- **Atributos:** Força, Destreza, Constituição, Inteligência, Sabedoria e Carisma, expressos
+  diretamente como modificador (de -1 a +4 no nível 1). Criação por compra de pontos.
+- **Raças (MVP: 3):** Humano, Anão e Elfo (nomes e descrições próprias), cada uma com bônus de atributo e uma habilidade.
+- **Classes (MVP: 3):** Guerreiro, Ladino e Arcanista. Depois vêm Clérigo, Caçador e Bardo.
+  Cada classe define PV e PM iniciais, PV e PM por nível, perícias treinadas e poderes.
+- **Derivados:**
+  - PV = PV da classe + Con (por nível)
+  - PM = PM da classe por nível
+  - Defesa = 10 + Des + armadura + escudo
+  - Bônus de perícia = ½ nível (arredondado para baixo) + atributo + treino (+2 se treinado)
+
+### Testes
+
+- `d20 + bônus ≥ CD`. Um 20 natural em ataque é crítico (dano multiplicado pelo indicador da arma) e um 1 natural é falha automática.
+- As CDs ficam nos dados das cenas: fácil 10, média 15, difícil 20, heroica 25.
+
+### Combate estratégico em texto
+
+- Turnos com **iniciativa** (d20 + Des).
+- Ataque: `d20 + bônus de ataque` contra a Defesa do alvo. O dano usa os dados da arma + atributo.
+- **Posicionamento por zonas** em vez de grid: cada combatente está em _Perto_ ou _Longe_, podendo estar em _Cobertura_.
+  Mudar de zona gasta a ação de movimento. Corpo a corpo exige _Perto_; à distância sofre penalidade em _Perto_.
+- Ações por turno: **padrão** (atacar, conjurar, usar item) + **movimento** (mudar de zona, sacar arma).
+- **Habilidades** consomem PM. Inimigos têm **fraquezas e resistências** (fogo, frio, perfuração etc.) que o
+  jogador descobre com um teste de perícia ou pelo uso.
+- Opções sempre disponíveis: atacar, habilidade, item, mover, defender (+5 na Defesa até o próximo turno) e fugir (teste resistido).
+- **0 PV = morte** (permadeath). Em dificuldades mais baixas, o herói fica "à beira da morte" antes de morrer.
+
+### Progressão
+
+- XP por combate (pelo ND do inimigo), por missão e por descoberta. Nível máximo: **20**. A fase 6 implementa até o 5; a fase 8 estende XP, poderes e regiões até o 20.
+- Cada nível dá PV, PM e +1 **poder** escolhido de uma lista (de classe ou geral). Atributos sobem nos níveis 4, 8, 12...
+
+---
+
+## 4. Modelo de conteúdo (orientado a dados)
+
+### Cena
+
+```ts
+interface Scene {
+  id: string; // 'cripta.entrada'
+  text: string | TextVariant[]; // variações sorteadas ou condicionais
+  choices: Choice[];
+  onEnter?: Effect[]; // ex.: dar item, setar flag, iniciar combate
+  tags?: string[]; // 'masmorra', 'cidade', 'evento'
+}
+
+interface Choice {
+  id: string;
+  label: string; // "Forçar a porta (Atletismo, CD 15)"
+  requires?: Condition[]; // flag, item, classe, perícia, reputação
+  check?: { skill: Skill; dc: number };
+  success: Outcome; // { text, effects, next }
+  failure?: Outcome;
+}
+```
+
+- `Condition` e `Effect` são uniões discriminadas e pequenas, por exemplo
+  `{ type: 'hasItem', id }`, `{ type: 'addXp', amount }`, `{ type: 'startCombat', encounter }`,
+  `{ type: 'setFlag' }` e `{ type: 'changeRep', faction, amount }`.
+- Um **validador de conteúdo** (teste automatizado) garante que todo `next` aponta para uma cena
+  existente, que todo item e monstro referenciado existe e que nenhuma cena fica sem saída.
+
+### Monstro, item e evento
+
+Também ficam em dados: `content/monsters.ts`, `content/items.ts`, `content/events.ts`.
+Monstros têm ND, PV, Defesa, ataques, resistências, comportamento de IA e tabela de loot.
+
+### 4.1 Como adicionar conteúdo novo
+
+Todo conteúdo é **dado** em `engine/src/content/`. Adicionar uma cena, classe ou inimigo é criar ou
+editar um arquivo ali; o código do engine e da UI não muda. Os arquivos são TypeScript (não JSON
+solto) para que o editor e o `typecheck` acusem erros de digitação, campo faltando ou ID inexistente.
+
+```
+engine/src/content/
+  classes/      guerreiro.ts, ladino.ts, arcanista.ts, ...   → registradas em classes/index.ts
+  races/        humano.ts, anao.ts, elfo.ts, ...
+  powers/       poderes gerais e de cada classe
+  monsters/     por faixa de ND: nd0-2.ts, nd3-6.ts, ...
+  items/        armas.ts, armaduras.ts, consumiveis.ts, materiais.ts
+  scenes/       uma pasta por local: cripta-do-moinho/, cidade/, eventos/
+  tables/       loot, encontros por região, eventos aleatórios, XP por nível
+```
+
+| Quero...     | Faço...                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Nova cena    | Criar o objeto `Scene` na pasta do local e ligar a ela pelo `next` de alguma escolha (ou incluí-la numa tabela de eventos)            |
+| Novo inimigo | Adicionar o objeto `Monster` no arquivo da faixa de ND e incluí-lo na tabela de encontros de uma região                               |
+| Nova classe  | Criar `classes/<nome>.ts` (PV/PM, perícias, poderes por nível) e registrá-la em `classes/index.ts`; a tela de criação a lista sozinha |
+| Novo item    | Adicionar em `items/` e, se quiser que caia em loot, numa tabela de `tables/`                                                         |
+
+**Fluxo de uma mudança:**
+
+1. Editar o arquivo de conteúdo (ou pedir ao Claude: "crie uma cena de emboscada na estrada").
+2. `npm test` roda o **validador de conteúdo**: IDs únicos, referências existentes, cenas sem beco sem saída,
+   classes com poderes do nível 1 ao 20, monstros com estatísticas coerentes para o ND.
+3. Com `npm run dev` aberto, o navegador recarrega na hora e o conteúdo já aparece no jogo.
+4. Para a versão "de jogar" (fora do modo dev), `npm run build` gera os arquivos estáticos em `frontend/dist/`.
+
+**Então sim: conteúdo novo = nova versão do frontend**, mas isso é só recompilar (segundos), sem
+servidor nem deploy complexo. Como os saves guardam **IDs** (não cópias do conteúdo), uma jornada em
+andamento passa a enxergar a cena, o inimigo ou a classe nova assim que a versão nova é aberta.
+
+**Regras para não quebrar saves:**
+
+- Nunca renomear nem reutilizar o `id` de algo que já existe. Para "trocar", crie um novo ID.
+- Ao **remover** algo, adicione uma migração que substitui o ID antigo (ex.: item removido vira ouro, cena removida leva à cena-cidade).
+- Mudar números (dano, PV, preço) é livre: os saves leem o valor atual.
+
+**Futuro (opcional):** um _pacote de conteúdo_ em JSON importável pela tela de opções, validado pelo
+mesmo validador, permitiria adicionar conteúdo sem recompilar. Só vale a pena se você quiser criar
+conteúdo fora do código; não está no plano por enquanto.
+
+---
+
+## 5. Loop de jogo
+
+```
+Cidade (hub) ──► escolher missão/destino ──► Masmorra/Região
+   ▲                                          │
+   │                                cena → escolha → teste → resultado
+   │                                          │   ↘ combate ↘ evento aleatório
+   └──── voltar, vender, comprar, craftar ◄───┘
+                         │
+                       morte → Legado → novo herói
+```
+
+**Idle:** o jogador ativa a _auto-exploração_ com uma política (cautelosa, equilibrada ou agressiva,
+usar poção abaixo de X% de PV, voltar à cidade se o inventário encher). O engine roda `step` sozinho
+e mostra o log acelerado. **Decisões narrativas importantes** (cenas marcadas `important`) **pausam o idle**
+e esperam o jogador. O progresso offline é simulado ao reabrir o jogo, com teto de horas e de risco
+(o idle nunca mata o herói offline: ele recua com 25% de PV).
+
+---
+
+## 6. Fases incrementais
+
+Cada fase termina com algo **jogável no navegador** e com testes passando. Não comece uma fase
+antes de concluir a anterior, a menos que a seção 9 registre o contrário.
+
+### Fase 0 — Fundação
+
+- [x] `package.json` raiz com workspaces (`engine`, `frontend`; `api` entra só se a fase 14 acontecer)
+- [x] `engine/` com TS strict, Vitest e exports em `index.ts`
+- [x] `frontend/` com Vite + React + TS, importando o engine via workspace
+- [x] ESLint + Prettier e scripts `npm run dev`, `npm test`, `npm run typecheck` na raiz
+- [x] `core/rng.ts` (mulberry32 com seed serializável) + `core/dice.ts` (`roll('2d6+3')`) com testes
+- [x] Layout base da UI: painel de texto (log), área de escolhas, painel lateral (ficha)
+- **Pronto quando:** `npm run dev` abre a página e um botão "Rolar d20" escreve o resultado no log.
+
+### Fase 1 — Criação de personagem
+
+- [ ] Tipos `Character`, `Attributes`, `Race`, `Class`
+- [ ] Dados: 3 raças e 3 classes
+- [ ] Compra de pontos de atributo com validação
+- [ ] Cálculo de derivados (PV, PM, Defesa, perícias) com testes
+- [ ] Tela de criação (nome → raça → classe → atributos → resumo) e ficha no painel lateral
+- **Pronto quando:** dá para criar um herói nível 1 e ver a ficha correta.
+
+### Fase 2 — Motor de cenas
+
+- [ ] Tipos `Scene`, `Choice`, `Condition`, `Effect`, `Outcome`
+- [ ] `step` com a ação `choose` e testes de perícia (d20 + bônus contra CD)
+- [ ] Eventos de log formatados ("Atletismo: 12 + 4 = 16 contra CD 15, sucesso")
+- [ ] Masmorra escrita à mão com 6 a 8 cenas ("A Cripta do Moinho"), com ramificações e flags
+- [ ] Validador de conteúdo rodando nos testes
+- **Pronto quando:** dá para atravessar a masmorra fazendo escolhas e o log mostra as rolagens.
+
+### Fase 3 — Combate
+
+- [ ] Estado de combate: participantes, iniciativa, zonas, turno atual
+- [ ] Ações: atacar, defender, mover, fugir (habilidades e itens entram depois)
+- [ ] IA simples dos inimigos (atacar o herói e se aproximar se estiver longe)
+- [ ] 5 monstros de ND ¼ a 2, com fraquezas e resistências
+- [ ] Morte → tela de fim de jornada (resumo da run)
+- [ ] `sim/combat.ts`: roda N combates do herói nível X contra o monstro Y e mostra a taxa de vitória
+- **Pronto quando:** a masmorra da fase 2 tem 2 ou 3 combates, e o herói pode vencer ou morrer.
+
+### Fase 4 — Save/Load → **MVP**
+
+- [ ] `engine/save/`: serializar `GameState` com `version` e lista de migrações (puro, testável)
+- [ ] `frontend/storage/`: interface `Storage` + implementação IndexedDB (`idb`) com os stores `profile`, `runs`, `history`, `snapshots` (seção 2.1)
+- [ ] Autosave após cada cena/combate, mantendo os 3 últimos snapshots por jornada
+- [ ] Tela inicial com slots de jornadas (continuar, nova, apagar) e `navigator.storage.persist()`
+- [ ] Exportar e importar tudo como arquivo `.json`
+- [ ] Teste: salvar → carregar → estado idêntico, inclusive o RNG
+- **Pronto quando:** recarregar a página continua a jornada exatamente de onde parou, e duas jornadas coexistem.
+
+### Fase 5 — Itens, inventário e economia
+
+- [ ] Tipos de item: arma, armadura, escudo, consumível, material, tesouro
+- [ ] Inventário com limite (por Força) e equipar/desequipar afetando os derivados
+- [ ] Poções e itens usáveis dentro e fora do combate
+- [ ] Ouro e tabelas de loot por ND
+- [ ] UI de inventário
+- **Pronto quando:** derrotar monstros dá loot e equipar uma espada melhor muda o dano.
+
+### Fase 6 — Progressão e poderes
+
+- [ ] XP por combate, cena e missão, com tabela de níveis (até o 5)
+- [ ] Subida de nível: PV, PM e escolha de 1 poder entre 3 opções
+- [ ] De 4 a 6 poderes por classe, incluindo habilidades ativas que gastam PM (como o "Raio Arcano")
+- [ ] Ação "habilidade" no combate
+- **Pronto quando:** o herói sobe até o nível 5 e cada classe joga de um jeito diferente.
+
+### Fase 7 — Masmorras procedurais e eventos aleatórios
+
+- [ ] Gerador de masmorra: grafo de 6 a 15 salas a partir de seed, com tema e ND alvo
+- [ ] Templates de sala (corredor, armadilha, tesouro, combate, enigma, chefe) com texto variável
+- [ ] Tabela de eventos aleatórios (mercador errante, emboscada, santuário, ferido pedindo ajuda)
+- [ ] Mapa textual da masmorra ("salas visitadas" e saídas)
+- **Pronto quando:** cada nova masmorra é diferente e o validador aprova 1000 seeds geradas.
+
+### Fase 8 — Mundo, cidade e missões
+
+- [ ] Mapa-múndi com 5 regiões por faixa de nível (1–4, 5–8, 9–12, 13–16, 17–20)
+- [ ] Tabela de XP e poderes de classe até o nível 20; monstros de ND alto para as últimas regiões
+- [ ] Cidade hub: loja (comprar e vender), taverna (boatos e missões), templo (cura)
+- [ ] Sistema de missões: objetivo, progresso, recompensa e diário de missões
+- [ ] Viagem entre regiões com chance de evento
+- **Pronto quando:** existe um ciclo completo de cidade → missão → masmorra → cidade.
+
+### Fase 9 — Modo idle
+
+- [ ] `idle/policy.ts`: políticas que escolhem a ação a partir do estado
+- [ ] Botão de auto-exploração com velocidade configurável e pausa em cenas `important`
+- [ ] Progresso offline com timestamp, teto e resumo "Enquanto você estava fora..."
+- [ ] Regras de segurança (recuar com PV baixo, nunca morrer offline)
+- **Pronto quando:** dá para deixar o herói explorando sozinho e voltar com loot e XP.
+
+### Fase 10 — Roguelike, legado e dificuldade
+
+- [ ] Fim de jornada calcula **pontos de legado** (nível, conquistas, chefes)
+- [ ] Loja de legado: desbloquear raças e classes, bônus iniciais pequenos, itens de herança
+- [ ] Dificuldade (Fácil, Normal, Difícil, Lendário) afetando a força dos inimigos, a frequência de eventos, os recursos e a regra de morte
+- **Pronto quando:** morrer leva a uma nova jornada visivelmente diferente e mais rica.
+
+### Fase 11 — Reputação e narrativa dinâmica
+
+- [ ] Facções (3 ou 4) com reputação de -100 a +100 e alinhamento do herói
+- [ ] Condições e efeitos de reputação nas cenas, preços e missões que dependem dela
+- [ ] Arco principal em 3 atos com flags e de 3 a 4 finais diferentes
+- **Pronto quando:** duas jornadas com escolhas opostas chegam a finais diferentes.
+
+### Fase 12 — Crafting
+
+- [ ] Materiais no loot e receitas (descobertas ou compradas)
+- [ ] Bancada na cidade: craft com teste de Ofício contra CD
+- [ ] Melhoria de equipamento (+1, +2, runas elementais)
+- **Pronto quando:** dá para craftar uma poção e melhorar uma arma usando materiais coletados.
+
+### Fase 13 — Onboarding, dicas e conquistas
+
+- [ ] Tutorial interativo na primeira jornada (cenas especiais com explicações)
+- [ ] Dicas contextuais, como "Este inimigo parece resistente a corte" ou "Seu PV está baixo"
+- [ ] Sistema de conquistas (de 20 a 30) persistente entre jornadas, com recompensas de legado
+- **Pronto quando:** um jogador novo entende o jogo sem ler nada fora dele.
+
+### Fase 14 — API (opcional, fora do escopo atual)
+
+- [ ] `api/` com Fastify: contas (e-mail + senha ou link mágico) e saves na nuvem
+- [ ] Sincronização: o save local é a fonte, o envio é manual ou automático, e há resolução de conflito por `updatedAt`
+- [ ] Ranking de jornadas (validado reexecutando ações com o engine no servidor)
+- **Pronto quando:** dá para continuar o mesmo save em outro navegador.
+
+### Fase 15 — Polimento
+
+- [ ] Balanceamento com o simulador (curvas de vitória por nível e por classe)
+- [ ] Acessibilidade: navegação por teclado (1–9 para escolhas), leitor de tela e tamanho de fonte
+- [ ] Efeito de digitação opcional, sons simples e tema claro/escuro
+- [ ] PWA (jogar offline e instalar)
+
+### Cobertura dos requisitos
+
+| Requisito ([requisitos.md](requisitos.md)) | Fase                  |
+| ------------------------------------------ | --------------------- |
+| Combate / combate estratégico              | 3, 6                  |
+| Exploração                                 | 2, 7, 8               |
+| Itens e inventário                         | 5                     |
+| Progressão por XP e habilidades            | 6                     |
+| Missões e objetivos                        | 8                     |
+| Eventos aleatórios                         | 7                     |
+| Save/Load                                  | 4 (local), 14 (nuvem) |
+| Dificuldade ajustável                      | 10                    |
+| Tutorial                                   | 13                    |
+| Feedback e dicas contextuais               | 13 (e log desde a 2)  |
+| Conquistas                                 | 13                    |
+| Narrativa dinâmica e múltiplos finais      | 11                    |
+| Economia                                   | 5, 8                  |
+| Reputação e alinhamento                    | 11                    |
+| Crafting                                   | 12                    |
+| Talentos e especialização                  | 6                     |
+| Idle                                       | 9                     |
+| Roguelike (permadeath + legado)            | 3, 10                 |
+
+---
+
+## 7. Convenções de trabalho (para o Claude)
+
+1. **Uma tarefa por vez.** Pegue a próxima `[ ]` da fase atual, implemente, teste e marque `[x]`.
+2. **Engine primeiro, UI depois.** Lógica nova nasce no `engine/` com testes. A UI só chama `step` e renderiza.
+3. **Nada de `Math.random()`** no engine. Toda aleatoriedade passa pelo RNG do estado.
+4. **Conteúdo em dados.** Novas cenas, monstros e itens entram em `content/` e passam pelo validador.
+5. **Saves compatíveis.** Mudou o formato do `GameState`? Incremente `SAVE_VERSION` e escreva uma migração com teste.
+6. **Antes de concluir qualquer tarefa:** `npm run typecheck && npm test` sem erros. Se mexeu na UI, abra no navegador e jogue o trecho alterado.
+7. **Textos do jogo em português do Brasil**, no tom de fantasia aventuresca, escritos de forma original (veja a nota de PI na seção 1).
+8. **Escopo pequeno.** Se uma tarefa crescer demais, quebre-a em subtarefas neste arquivo antes de continuar.
+9. **Registre decisões** relevantes na seção 9 (data, decisão, motivo).
+
+---
+
+## 8. Riscos e perguntas em aberto
+
+- **Escrever conteúdo dá muito trabalho.** O ritmo de escrita de cenas limita o jogo. Mitigação: templates com variações e geradores, e priorizar sistemas que reaproveitam texto.
+- **Idle contra escolhas.** O idle pode esvaziar as decisões. Mitigação: o idle cuida do "grind" (salas comuns), e decisões narrativas sempre pausam.
+- **Balanceamento.** Mitigação: simulador headless desde a fase 3.
+
+---
+
+## 9. Registro de decisões
+
+| Data       | Decisão                                                                                                                                                                                                              | Motivo                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 2026-12-05 | Plano inicial criado. Engine TS puro com redutor `step`, frontend Vite+React, API adiada para a fase 14                                                                                                              | MVP jogável sem backend; engine testável e reaproveitável no idle                    |
+| 2026-12-06 | Jogo de uso pessoal (sem publicação nem monetização)                                                                                                                                                                 | Resposta do usuário; nota de PI simplificada                                         |
+| 2026-12-06 | Dados do jogador em IndexedDB (`profile`, `runs`, `history`, `snapshots`) + export/import `.json`; sem backend                                                                                                       | Sem banco de dados no servidor; várias jornadas e legado no próprio navegador        |
+| 2026-12-06 | Nível máximo 20; regiões em 5 faixas de 4 níveis                                                                                                                                                                     | Resposta do usuário                                                                  |
+| 2026-12-06 | Conteúdo em arquivos TS em `engine/src/content/`, validado nos testes; conteúdo novo = rebuild do frontend                                                                                                           | Tipagem pega erros cedo; saves guardam só IDs, então continuam válidos               |
+| 2026-12-06 | Fase 0 concluída. RNG é uma classe `Rng` criada a partir de `RngState` (`{ s }`) e devolvida ao estado com `rng.state`; ESLint proíbe `Math.random` no engine; o frontend importa o engine direto do código-fonte TS | Uso simples dentro do `step` sem perder a serialização; sem etapa de build do engine |

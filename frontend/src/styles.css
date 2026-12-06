@@ -1,0 +1,162 @@
+:root {
+  --bg: #f4ecd8;
+  --panel: #fbf6ea;
+  --ink: #2b2118;
+  --muted: #7a6a58;
+  --accent: #8b2e16;
+  --border: #d8c8a8;
+  --roll: #2f5d8a;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d1915;
+    --panel: #26211c;
+    --ink: #e9dfcc;
+    --muted: #a8977f;
+    --accent: #e0805c;
+    --border: #3e352b;
+    --roll: #8ab4e0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header h1 {
+  margin: 0 0 1rem;
+  font-size: 1.6rem;
+  color: var(--accent);
+  letter-spacing: 0.03em;
+}
+
+.app-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 1rem;
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  .app-main {
+    grid-template-columns: 1fr;
+  }
+}
+
+.story,
+.sheet {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+  min-height: 70vh;
+}
+
+.log {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 60vh;
+}
+
+.log-entry {
+  margin: 0 0 0.75rem;
+}
+
+.log-roll {
+  color: var(--roll);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.9rem;
+}
+
+.log-system {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.choices {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.choices button {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+
+.choices button:hover:not(:disabled),
+.choices button:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.choices button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.choice-key {
+  display: inline-block;
+  min-width: 1.5em;
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.sheet h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.stats dt {
+  font-weight: bold;
+}
+
+.stats dd {
+  margin: 0;
+}

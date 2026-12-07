@@ -34,7 +34,8 @@ export function powerEffects<T extends PowerEffect['type']>(
 
 /** Soma dos `amount` dos efeitos de um tipo que passam no filtro. */
 export function sumEffects<
-  T extends 'defense' | 'skill' | 'attack' | 'damage' | 'spellAttack' | 'defendBonus',
+  T extends
+    'defense' | 'skill' | 'attack' | 'damage' | 'spellAttack' | 'spellDamage' | 'defendBonus',
 >(
   c: PowerHolder,
   type: T,

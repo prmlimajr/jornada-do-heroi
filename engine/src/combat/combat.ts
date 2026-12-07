@@ -21,6 +21,7 @@ import {
   rollDamage,
   sneakDice,
   spellAttackBonus,
+  spellDamageBonus,
   techniqueFits,
   type Technique,
 } from './attack';
@@ -415,7 +416,7 @@ function castSpell(
         critRange: 20,
         critMultiplier: 2,
         damageDice: spell.damage,
-        damageBonus: 0,
+        damageBonus: spellDamageBonus(state.character),
         extraDice: null,
         damageType: element,
         notes: [`${spell.cost} PM`],

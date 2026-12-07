@@ -45,15 +45,28 @@ export function techniqueFits(t: Technique, kind: 'melee' | 'ranged'): boolean {
   return t.action.weapon === 'any' || t.action.weapon === kind;
 }
 
-/** Ataque mágico = ½ nível + atributo da magia + 2 se treinado na perícia + poderes. */
+/** Bônus mágico do foco arcano equipado (cajado), ou 0. */
+function focusBonus(c: CharacterBuild): number {
+  const id = c.equipment.melee;
+  const item = id ? requireItem(id) : null;
+  return item && isWeapon(item) && item.focus ? (item.magic ?? 0) : 0;
+}
+
+/** Ataque mágico = ½ nível + atributo da magia + 2 se treinado na perícia + poderes + foco. */
 export function spellAttackBonus(c: CharacterBuild, spell: Spell): number {
   const trained = c.trainedSkills.includes(spell.attackSkill) ? TRAINED_BONUS : 0;
   return (
     Math.floor(c.level / 2) +
     finalAttributes(c)[spell.attackAttribute] +
     trained +
-    sumEffects(c, 'spellAttack')
+    sumEffects(c, 'spellAttack') +
+    focusBonus(c)
   );
+}
+
+/** Bônus no dano das magias: poderes (Potência Arcana) + foco arcano. */
+export function spellDamageBonus(c: CharacterBuild): number {
+  return sumEffects(c, 'spellDamage') + focusBonus(c);
 }
 
 /** Sem arma corpo a corpo equipada, o herói luta com os punhos. */
@@ -84,7 +97,7 @@ export function heroWeapon(c: CharacterBuild, kind: 'melee' | 'ranged'): Weapon 
 const forWeapon = (weapon: Weapon) => (e: { weapon?: 'melee' | 'ranged' }) =>
   !e.weapon || e.weapon === weapon.kind;
 
-/** Bônus de ataque = ½ nível + atributo da arma + 2 se treinado em Luta/Pontaria + poderes. */
+/** Bônus de ataque = ½ nível + atributo da arma + 2 se treinado em Luta/Pontaria + poderes + mágico. */
 export function heroAttackBonus(c: CharacterBuild, weapon: Weapon): number {
   const skill = weapon.kind === 'melee' ? 'luta' : 'pontaria';
   const trained = c.trainedSkills.includes(skill) ? TRAINED_BONUS : 0;
@@ -92,14 +105,15 @@ export function heroAttackBonus(c: CharacterBuild, weapon: Weapon): number {
     Math.floor(c.level / 2) +
     finalAttributes(c)[weapon.attackAttribute] +
     trained +
-    sumEffects(c, 'attack', forWeapon(weapon))
+    sumEffects(c, 'attack', forWeapon(weapon)) +
+    (weapon.magic ?? 0)
   );
 }
 
-/** Bônus de dano = atributo de dano da arma + poderes. */
+/** Bônus de dano = atributo de dano da arma + poderes + bônus mágico. */
 export function heroDamageBonus(c: CharacterBuild, weapon: Weapon): number {
   const attribute = weapon.damageAttribute ? finalAttributes(c)[weapon.damageAttribute] : 0;
-  return attribute + sumEffects(c, 'damage', forWeapon(weapon));
+  return attribute + sumEffects(c, 'damage', forWeapon(weapon)) + (weapon.magic ?? 0);
 }
 
 /** "1d8+3", para mostrar nas opções. */

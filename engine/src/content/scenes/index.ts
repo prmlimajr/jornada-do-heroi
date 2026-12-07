@@ -22,7 +22,16 @@ export const DUNGEON_ADVENTURE: Adventure = {
   procedural: {},
 };
 
+/** O mapa-múndi: cidade, missões, masmorras das regiões e viagens (world/). */
+export const WORLD_ADVENTURE: Adventure = {
+  id: 'mundo',
+  name: 'Jornada pelo mundo',
+  startSceneId: '',
+  world: true,
+};
+
 export function getAdventure(id: string): Adventure | undefined {
   if (id === DUNGEON_ADVENTURE.id) return DUNGEON_ADVENTURE;
+  if (id === WORLD_ADVENTURE.id) return WORLD_ADVENTURE;
   return ADVENTURES.find(({ adventure }) => adventure.id === id)?.adventure;
 }

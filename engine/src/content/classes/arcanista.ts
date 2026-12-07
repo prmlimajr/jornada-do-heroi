@@ -33,5 +33,11 @@ export const arcanista: CharacterClass = {
       ],
     },
   },
-  features: [{ level: 1, powerId: 'raio-arcano' }],
+  features: [
+    { level: 1, powerId: 'raio-arcano' },
+    { level: 5, powerId: 'potencia-arcana' },
+    { level: 10, powerId: 'potencia-arcana-maior' },
+    { level: 15, powerId: 'alta-magia' },
+    { level: 20, powerId: 'arquimago' },
+  ],
 };

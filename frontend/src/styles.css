@@ -109,6 +109,8 @@ body {
 
 .log-entry {
   margin: 0 0 0.75rem;
+  /* Listas da taverna e outras narrações com quebras de linha. */
+  white-space: pre-line;
 }
 
 .log-success,
@@ -785,18 +787,21 @@ body {
 
 .tabs {
   display: flex;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
   border-bottom: 1px solid var(--border);
   margin-bottom: 0.75rem;
 }
 
 .tabs button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.88rem;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  padding: 0.5rem 0.25rem;
-  font: inherit;
+  padding: 0.5rem 0.15rem;
+  font-family: inherit;
   color: var(--muted);
   cursor: pointer;
 }
@@ -977,4 +982,109 @@ body {
 .map-here {
   color: var(--accent);
   font-size: 0.85rem;
+}
+
+/* Mapa-múndi */
+.world-map {
+  margin-top: 1.25rem;
+}
+
+.world-regions {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.world-regions li {
+  padding: 0.25rem 0;
+}
+
+.map-unvisited .map-room {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.map-current > .map-room {
+  color: var(--accent);
+}
+
+.region-text {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Diário de missões */
+.quest-log h3 {
+  margin: 0 0 0.25rem;
+}
+
+.quest-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.quest {
+  border-left: 3px solid var(--border);
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.quest-done {
+  border-left-color: var(--accent);
+}
+
+.quest-status {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.quest p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+/* Loja */
+.shop {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.shop h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.shop-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.shop-list button {
+  width: 100%;
+  text-align: left;
+  padding: 0.35rem 0.6rem;
+  margin-bottom: 0.25rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.shop-list button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.shop-list button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

@@ -4,8 +4,10 @@ import { getItem } from '../content/items';
 import { getMonster } from '../content/monsters';
 import { getPower } from '../content/powers';
 import { getRace } from '../content/races';
-import { getScene } from '../content/scenes';
 import { validateScenes } from '../scenes/validate';
+import { findScene } from '../game/step';
+import { getRegion } from '../content/world/regions';
+import { isCityScene } from '../world/city';
 import { SAVE_VERSION, type GameState } from '../game/state';
 
 export class SaveError extends Error {
@@ -75,6 +77,8 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   // 3 → 4 (fase 7): masmorra procedural atual.
   (data) => ({ ...data, dungeon: null }),
+  // 4 → 5 (fase 8): mapa-múndi. Jornadas antigas continuam sem mundo.
+  (data) => ({ ...data, world: null }),
 ];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -141,6 +145,7 @@ function checkShape(d: Record<string, unknown>): void {
   if (!Array.isArray(d.usedChoices)) fail('usedChoices');
   if (d.combat !== null && !isObject(d.combat)) fail('combat');
   if (d.dungeon !== null && !(isObject(d.dungeon) && isObject(d.dungeon.scenes))) fail('dungeon');
+  if (d.world !== null && !(isObject(d.world) && Array.isArray(d.world.quests))) fail('world');
 }
 
 /**
@@ -154,8 +159,7 @@ export function checkContent(state: GameState): string[] {
   if (!getClass(state.character.classId)) {
     problems.push(`Classe "${state.character.classId}" não existe mais.`);
   }
-  if (!getScene(state.sceneId) && !state.dungeon?.scenes[state.sceneId])
-    problems.push(`Cena "${state.sceneId}" não existe mais.`);
+  if (!findScene(state, state.sceneId)) problems.push(`Cena "${state.sceneId}" não existe mais.`);
   for (const id of state.character.powers) {
     if (!getPower(id)) problems.push(`Poder "${id}" não existe mais.`);
   }
@@ -170,8 +174,34 @@ export function checkContent(state: GameState): string[] {
     const sceneProblems = validateScenes(
       Object.values(state.dungeon.scenes),
       state.dungeon.startSceneId,
+      state.dungeon.returnTo ? { external: isCityScene, requireEnding: false } : {},
     );
     problems.push(...sceneProblems.map((p) => `Masmorra salva: ${p}`));
+  }
+  const world = state.world;
+  if (world) {
+    for (const id of [world.regionId, ...world.visited]) {
+      if (!getRegion(id)) problems.push(`Região "${id}" não existe mais.`);
+    }
+    for (const quest of [...world.quests, ...world.offers]) {
+      if (quest.dungeon && !getTheme(quest.dungeon.theme)) {
+        problems.push(`Tema de masmorra "${quest.dungeon.theme}" (missão) não existe mais.`);
+      }
+      for (const id of quest.hunt?.monsters ?? []) {
+        if (!getMonster(id)) problems.push(`Monstro "${id}" (missão) não existe mais.`);
+      }
+      if (quest.deliverTo && !getRegion(quest.deliverTo)) {
+        problems.push(`Região "${quest.deliverTo}" (missão) não existe mais.`);
+      }
+    }
+    if (world.road) {
+      const scenes = Object.values(world.road.scenes);
+      const sceneProblems = validateScenes(scenes, scenes[0]?.id ?? '', {
+        external: isCityScene,
+        requireEnding: false,
+      });
+      problems.push(...sceneProblems.map((p) => `Viagem salva: ${p}`));
+    }
   }
   for (const enemy of state.combat?.enemies ?? []) {
     if (!getMonster(enemy.monsterId))

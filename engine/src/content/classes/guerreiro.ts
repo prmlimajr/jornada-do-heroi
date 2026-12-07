@@ -34,5 +34,11 @@ export const guerreiro: CharacterClass = {
       ],
     },
   },
-  features: [{ level: 1, powerId: 'ataque-especial' }],
+  features: [
+    { level: 1, powerId: 'ataque-especial' },
+    { level: 5, powerId: 'veterano' },
+    { level: 10, powerId: 'mestre-de-armas' },
+    { level: 15, powerId: 'campeao' },
+    { level: 20, powerId: 'lenda-de-guerra' },
+  ],
 };

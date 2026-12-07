@@ -75,7 +75,13 @@ export type {
   TextVariant,
 } from './scenes/types';
 export { validateScenes } from './scenes/validate';
-export { ADVENTURES, DUNGEON_ADVENTURE, getAdventure, getScene } from './content/scenes';
+export {
+  ADVENTURES,
+  DUNGEON_ADVENTURE,
+  WORLD_ADVENTURE,
+  getAdventure,
+  getScene,
+} from './content/scenes';
 
 // Masmorras procedurais
 export { THEMES, getTheme } from './content/dungeons';
@@ -83,6 +89,12 @@ export { generateDungeon, MAX_DUNGEON_ND, MIN_ROOMS, MAX_ROOMS } from './world/d
 export { dungeonMap, dungeonProgress } from './world/dungeon/map';
 export type { MapNode } from './world/dungeon/map';
 export type { DungeonRoom, DungeonState, DungeonTheme, RoomKind } from './world/dungeon/types';
+
+// Mapa-múndi, cidade e missões
+export { REGIONS, START_REGION, getRegion } from './content/world/regions';
+export { MAX_QUESTS, regionNd } from './world/quests';
+export { cityId, isCityScene, templeCost } from './world/city';
+export type { Quest, QuestKind, Region, WorldState } from './world/types';
 export { SAVE_VERSION } from './game/state';
 export type {
   GameState,
@@ -102,6 +114,7 @@ export {
   allActions,
   sceneText,
   adventureTitle,
+  findScene,
   InvalidActionError,
 } from './game/step';
 export type { ChoiceView, StepResult } from './game/step';
@@ -158,7 +171,14 @@ export type {
   ShieldItem,
   ConsumableItem,
 } from './items/types';
-export { carryCapacity, usedSlots, itemCount, itemLabel, startingGear } from './items/inventory';
+export {
+  cannotEquip,
+  carryCapacity,
+  usedSlots,
+  itemCount,
+  itemLabel,
+  startingGear,
+} from './items/inventory';
 export { inventoryView, inventoryActions } from './items/actions';
 export type { InventoryView, InventoryEntry } from './items/actions';
 

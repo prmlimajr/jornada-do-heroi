@@ -54,6 +54,32 @@ export const ARMADURAS: ArmorItem[] = [
     heavy: true,
     penalty: 2,
   },
+  {
+    id: 'meia-armadura',
+    category: 'armadura',
+    name: 'meia armadura',
+    article: 'a',
+    description:
+      'Placas de aço sobre o peito e os ombros, cota de malha no resto. Pesada, mas segura.',
+    price: 600,
+    slots: 5,
+    defense: 6,
+    heavy: true,
+    penalty: 3,
+  },
+  {
+    id: 'armadura-completa',
+    category: 'armadura',
+    name: 'armadura completa',
+    article: 'a',
+    description:
+      'Aço da cabeça aos pés, feito sob medida por um armeiro de verdade. Quem está dentro quase não sente os golpes.',
+    price: 1500,
+    slots: 5,
+    defense: 8,
+    heavy: true,
+    penalty: 5,
+  },
 ];
 
 export const ESCUDOS: ShieldItem[] = [

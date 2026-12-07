@@ -49,6 +49,10 @@ export interface Weapon {
   /** Natural a partir do qual o acerto é crítico. */
   critRange: number;
   critMultiplier: number;
+  /** Arma mágica (+1 a +3): soma no ataque e no dano. */
+  magic?: number;
+  /** Foco arcano (cajado): o bônus mágico também vale para o ataque e o dano das magias. */
+  focus?: boolean;
 }
 
 export interface MonsterAttack {

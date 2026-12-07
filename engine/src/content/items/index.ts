@@ -2,13 +2,18 @@ import type { ArmorItem, ConsumableItem, Item, ShieldItem, WeaponItem } from '..
 import { ARMADURAS, ESCUDOS } from './armaduras';
 import { ARMAS } from './armas';
 import { CONSUMIVEIS } from './consumiveis';
+import { ARMADURAS_MAGICAS, ARMAS_MAGICAS, CAJADO, ESCUDOS_MAGICOS } from './magicos';
 import { MATERIAIS, TESOUROS } from './outros';
 
 /** Todos os itens do jogo. Item novo: adicione no arquivo da categoria. */
 export const ITEMS: readonly Item[] = [
   ...ARMAS,
+  CAJADO,
+  ...ARMAS_MAGICAS,
   ...ARMADURAS,
+  ...ARMADURAS_MAGICAS,
   ...ESCUDOS,
+  ...ESCUDOS_MAGICOS,
   ...CONSUMIVEIS,
   ...MATERIAIS,
   ...TESOUROS,

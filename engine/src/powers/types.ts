@@ -17,6 +17,8 @@ export type PowerEffect =
   | { type: 'damage'; amount: number; weapon?: 'melee' | 'ranged' }
   /** Bônus no teste de ataque das magias. */
   | { type: 'spellAttack'; amount: number }
+  /** Bônus no dano de cada magia (por alvo). */
+  | { type: 'spellDamage'; amount: number }
   /** Ataque Furtivo: cada efeito soma 1d6 ao dano furtivo. */
   | { type: 'sneakAttack' }
   /** Conhece uma magia (content/spells). */

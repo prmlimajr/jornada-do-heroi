@@ -19,6 +19,11 @@ export function withPreposition(preposition: 'a' | 'de' | 'em', name: string): s
   return merged ? [merged, ...rest].join(' ') : `${preposition} ${name}`;
 }
 
+/** Artigo do começo em minúscula, para o nome no meio da frase: "As Tumbas X" → "as Tumbas X". */
+export function midSentence(name: string): string {
+  return /^(O|A|Os|As) /.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+}
+
 const NUMBERS: Record<number, [masc: string, fem: string]> = {
   1: ['um', 'uma'],
   2: ['dois', 'duas'],

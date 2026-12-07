@@ -59,6 +59,20 @@ export interface DungeonRoom {
   children: number[];
 }
 
+/** Monstros de uma masmorra: os do tema, ou os de uma região (content/world/regions.ts). */
+export interface MonsterPool {
+  monsters: ThemeMonster[];
+  bosses: string[];
+}
+
+/** Missão ligada a uma masmorra: vencer o chefe ("limpar") ou achar um objeto ("recuperar"). */
+export interface DungeonQuest {
+  id: string;
+  kind: 'limpar' | 'recuperar';
+  /** Objeto a recuperar, com artigo: "o anel da viúva". */
+  object?: string;
+}
+
 /** Masmorra atual, guardada no GameState com as cenas já geradas. */
 export interface DungeonState {
   /** Prefixo dos ids das cenas e flags: "m1", "m2"... */
@@ -73,4 +87,7 @@ export interface DungeonState {
   startSceneId: string;
   rooms: DungeonRoom[];
   scenes: Record<string, Scene>;
+  /** Cena para onde a saída leva (a cidade da região). Sem isto, sair encerra a jornada. */
+  returnTo?: string;
+  quest?: DungeonQuest;
 }

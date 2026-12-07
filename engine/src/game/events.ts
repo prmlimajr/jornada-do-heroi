@@ -61,6 +61,16 @@ export type GameEvent =
   /** Equipou ou guardou um item. */
   | { type: 'equip'; item: string; equipped: boolean }
   | { type: 'discovery'; text: string }
+  /** Missão aceita, com progresso, cumprida, entregue ou abandonada. */
+  | {
+      type: 'quest';
+      change: 'accepted' | 'progress' | 'done' | 'claimed' | 'abandoned';
+      title: string;
+      progress?: number;
+      goal?: number;
+    }
+  /** Chegou a uma região do mapa-múndi. */
+  | { type: 'region'; name: string; levels: [number, number]; first: boolean }
   | { type: 'combatEnd'; result: 'victory' | 'fled' };
 
 const ITEM_TEXT: Record<'gain' | 'lose' | 'leftBehind' | 'use', (item: string) => string> = {
@@ -68,6 +78,15 @@ const ITEM_TEXT: Record<'gain' | 'lose' | 'leftBehind' | 'use', (item: string) =
   lose: (item) => `Você perde ${item}.`,
   leftBehind: (item) => `Sem espaço na mochila, você deixa ${item} para trás.`,
   use: (item) => `Você usa ${item}.`,
+};
+
+type QuestEvent = Extract<GameEvent, { type: 'quest' }>;
+const QUEST_TEXT: Record<QuestEvent['change'], (e: QuestEvent) => string> = {
+  accepted: (e) => `Missão aceita: ${e.title}.`,
+  progress: (e) => `${e.title}: ${e.progress ?? 0} de ${e.goal ?? 0}.`,
+  done: (e) => `Missão cumprida: ${e.title}. Volte a uma taverna para receber a recompensa.`,
+  claimed: (e) => `Recompensa recebida: ${e.title}.`,
+  abandoned: (e) => `Você desiste da missão: ${e.title}.`,
 };
 
 const signed = (n: number) => (n < 0 ? `− ${-n}` : `+ ${n}`);
@@ -123,6 +142,10 @@ export function describeEvent(event: GameEvent): string {
       return `— ${event.name} (masmorra ${event.depth}, ND ${event.nd}) —`;
     case 'discovery':
       return event.text;
+    case 'quest':
+      return QUEST_TEXT[event.change](event);
+    case 'region':
+      return `— ${event.name} (níveis ${event.levels[0]} a ${event.levels[1]}) —`;
     case 'item':
       return ITEM_TEXT[event.change](event.item);
     case 'levelUp':

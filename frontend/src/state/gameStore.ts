@@ -108,7 +108,10 @@ function kindOf(event: GameEvent): LogKind {
     case 'initiative':
     case 'adventureEnd':
     case 'dungeon':
+    case 'region':
       return 'system';
+    case 'quest':
+      return event.change === 'abandoned' ? 'system' : 'reward';
   }
 }
 
@@ -169,7 +172,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     persistent: null,
     notice: null,
     draft: emptyDraft(),
-    adventureId: 'cripta-do-moinho',
+    adventureId: 'mundo',
     runId: null,
     runCreatedAt: null,
     game: null,

@@ -5,9 +5,10 @@ import type { Combatant, DamageType } from '../combat/types';
 import type { CombatSpec } from '../scenes/types';
 import type { EquipmentSlot } from '../items/types';
 import type { DungeonState } from '../world/dungeon/types';
+import type { WorldState } from '../world/types';
 
 /** Versão do formato do GameState. Mudou o formato? Incremente e escreva uma migração (fase 4). */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type GameStatus = 'playing' | 'dead' | 'finished';
 
@@ -39,6 +40,8 @@ export interface GameState {
   pendingChoices: PendingChoice[];
   /** Masmorra procedural atual, com as cenas geradas, ou null fora de uma. */
   dungeon: DungeonState | null;
+  /** Mapa-múndi (região, missões, viagem), ou null nas aventuras sem mundo. */
+  world: WorldState | null;
 }
 
 export type PendingChoice =

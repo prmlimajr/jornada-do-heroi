@@ -7,7 +7,14 @@ import { availableActions, newGame, step } from '../../game/step';
 import { testHero } from '../../game/testing';
 import { checkContent, loadState } from '../../save/migrate';
 import { validateScenes } from '../../scenes/validate';
-import { MAX_ROOMS, MIN_ROOMS, generateDungeon, pickBoss, roomRange } from './generate';
+import {
+  MAX_DUNGEON_ND,
+  MAX_ROOMS,
+  MIN_ROOMS,
+  generateDungeon,
+  pickBoss,
+  roomRange,
+} from './generate';
 import { dungeonMap } from './map';
 import { countMonster, withPreposition } from './text';
 
@@ -29,10 +36,10 @@ function act(state: GameState, prefix: string): GameState {
 }
 
 describe('gerador de masmorras', () => {
-  it('o validador aprova 1000 seeds (todos os temas e NDs)', () => {
+  it('o validador aprova 1000 seeds (todos os temas e NDs de 1 a 20)', () => {
     const failures: string[] = [];
     for (let seed = 0; seed < 1000; seed++) {
-      const d = generateDungeon({ seed, nd: (seed % 5) + 1, depth: (seed % 3) + 1 });
+      const d = generateDungeon({ seed, nd: (seed % 20) + 1, depth: (seed % 3) + 1 });
       const problems = validateScenes(Object.values(d.scenes), d.startSceneId);
       if (problems.length) failures.push(`seed ${seed}: ${problems.join('; ')}`);
     }
@@ -42,7 +49,7 @@ describe('gerador de masmorras', () => {
   it('tem de 6 a 15 salas, com combate, tesouro, evento e chefe na sala mais funda', () => {
     const sizes = new Set<number>();
     for (let seed = 0; seed < 300; seed++) {
-      const nd = (seed % 5) + 1;
+      const nd = (seed % 20) + 1;
       const d = dungeon(seed, nd);
       sizes.add(d.rooms.length);
       const [min, max] = roomRange(nd);
@@ -245,7 +252,9 @@ describe('fim da masmorra', () => {
     const down = act(state, 'descer');
     expect(down.dungeon!.depth).toBe(2);
     expect(down.dungeon!.id).toBe('m2');
-    expect(down.dungeon!.nd).toBe(Math.min(5, before.nd + 1, down.character.level + 1));
+    expect(down.dungeon!.nd).toBe(
+      Math.min(MAX_DUNGEON_ND, before.nd + 1, down.character.level + 1),
+    );
     expect(down.sceneId).toBe(down.dungeon!.startSceneId);
     expect(Object.keys(down.flags).some((f) => f.startsWith(`${before.id}.`))).toBe(false);
   });

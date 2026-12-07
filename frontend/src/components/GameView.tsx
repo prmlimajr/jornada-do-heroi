@@ -28,10 +28,22 @@ function EndPanel({ game, onNewRun, onHome }: EndPanelProps) {
       <dl className="run-summary">
         <dt>Aventura</dt>
         <dd>{adventureTitle(game)}</dd>
-        {game.dungeon && (
+        {game.dungeon && !game.world && (
           <>
             <dt>Masmorras</dt>
             <dd>{game.dungeon.depth}</dd>
+          </>
+        )}
+        {game.world && (
+          <>
+            <dt>Nível</dt>
+            <dd>{game.character.level}</dd>
+            <dt>Regiões visitadas</dt>
+            <dd>{game.world.visited.length}</dd>
+            <dt>Expedições</dt>
+            <dd>{game.world.expeditions}</dd>
+            <dt>Missões entregues</dt>
+            <dd>{game.world.questsDone}</dd>
           </>
         )}
         <dt>Ações</dt>
@@ -60,6 +72,44 @@ function EndPanel({ game, onNewRun, onHome }: EndPanelProps) {
   );
 }
 
+const isTrade = (id: string) => id.startsWith('comprar:') || id.startsWith('vender:');
+
+/** Na loja, compra e venda viram duas listas; o resto (voltar) fica nas escolhas numeradas. */
+function SceneChoices({ game, onChoose }: { game: GameState; onChoose: (id: string) => void }) {
+  const options = availableActions(game).map(toOption);
+  const trade = options.filter((o) => isTrade(o.id));
+  if (trade.length === 0) return <ChoicePanel choices={options} onChoose={onChoose} />;
+  const groups = [
+    { title: 'Comprar', items: trade.filter((o) => o.id.startsWith('comprar:')) },
+    { title: 'Vender', items: trade.filter((o) => o.id.startsWith('vender:')) },
+  ];
+  return (
+    <>
+      <div className="shop">
+        {groups.map((g) => (
+          <section key={g.title} aria-label={g.title}>
+            <h3>{g.title}</h3>
+            {g.items.length === 0 ? (
+              <p className="muted">Nada para vender.</p>
+            ) : (
+              <ul className="shop-list">
+                {g.items.map((o) => (
+                  <li key={o.id}>
+                    <button type="button" disabled={o.disabled} onClick={() => onChoose(o.id)}>
+                      {o.label.replace(/^(Comprar|Vender) /, '')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+      <ChoicePanel choices={options.filter((o) => !isTrade(o.id))} onChoose={onChoose} />
+    </>
+  );
+}
+
 export function GameView({ game }: { game: GameState }) {
   const log = useGameStore((s) => s.log);
   const act = useGameStore((s) => s.act);
@@ -76,7 +126,7 @@ export function GameView({ game }: { game: GameState }) {
           {game.pendingChoices.length > 0 && !game.combat ? (
             <LevelUpPanel game={game} onChoose={act} />
           ) : (
-            <ChoicePanel choices={availableActions(game).map(toOption)} onChoose={act} />
+            <SceneChoices game={game} onChoose={act} />
           )}
         </>
       ) : (

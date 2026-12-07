@@ -15,11 +15,16 @@ import type { GameState, PendingChoice, PlayerAction } from '../game/state';
 import { hasPower, heroPowerIds } from '../powers/powers';
 import type { Power } from '../powers/types';
 
-/** Nível máximo por enquanto. A fase 8 estende até o 20. */
-export const MAX_LEVEL = 5;
+export const MAX_LEVEL = 20;
 
-/** XP total para chegar a cada nível: XP_TABLE[n - 1] é o do nível n. */
-export const XP_TABLE: readonly number[] = [0, 50, 150, 300, 500];
+/**
+ * XP total para chegar a cada nível: XP_TABLE[n - 1] é o do nível n. Fórmula 25 × n × (n − 1):
+ * 0, 50, 150, 300, 500, 750... até 9500 no nível 20. Cada nível pede 50 × (nível atual) a mais.
+ */
+export const XP_TABLE: readonly number[] = Array.from(
+  { length: MAX_LEVEL },
+  (_, i) => 25 * (i + 1) * i,
+);
 
 /** Níveis que dão +1 em um atributo. */
 export const ATTRIBUTE_LEVEL_EVERY = 4;

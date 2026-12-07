@@ -2,10 +2,12 @@ import { finalAttributes, requireClass, type CharacterBuild } from '../character
 import type { Character, CharacterClass } from '../character/types';
 import { isWeapon, requireItem } from '../content/items';
 import type { GameEvent } from '../game/events';
+import { powerEffects } from '../powers/powers';
 import {
   EQUIPMENT_SLOTS,
   PROFICIENCY_NAMES,
   type Equipment,
+  type Proficiency,
   type EquipmentSlot,
   type Item,
   type ItemStack,
@@ -64,8 +66,12 @@ export function equippedIn(holder: Holder, itemId: string): EquipmentSlot[] {
   return EQUIPMENT_SLOTS.filter((slot) => holder.equipment[slot] === itemId);
 }
 
-/** Nome da proficiência que o item exige e a classe não tem, ou null. */
-export function missingProficiency(cls: CharacterClass, item: Item): string | null {
+/** Nome da proficiência que o item exige e a classe (ou um poder, em `extra`) não dá, ou null. */
+export function missingProficiency(
+  cls: CharacterClass,
+  item: Item,
+  extra: readonly Proficiency[] = [],
+): string | null {
   const needed =
     item.category === 'arma'
       ? item.proficiency
@@ -76,7 +82,7 @@ export function missingProficiency(cls: CharacterClass, item: Item): string | nu
         : item.category === 'escudo'
           ? 'escudo'
           : null;
-  if (!needed || cls.proficiencies.includes(needed)) return null;
+  if (!needed || cls.proficiencies.includes(needed) || extra.includes(needed)) return null;
   return PROFICIENCY_NAMES[needed];
 }
 
@@ -125,7 +131,8 @@ export function cannotEquip(c: Character, itemId: string): string | null {
   if (!slot) return 'Este item não pode ser equipado.';
   if (itemCount(c, itemId) === 0) return 'Você não tem este item.';
   if (c.equipment[slot] === itemId) return 'Este item já está equipado.';
-  const missing = missingProficiency(requireClass(c.classId), item);
+  const fromPowers = powerEffects(c, 'proficiency').map((e) => e.proficiency);
+  const missing = missingProficiency(requireClass(c.classId), item, fromPowers);
   if (missing) return `Você não sabe usar ${missing}.`;
   return null;
 }

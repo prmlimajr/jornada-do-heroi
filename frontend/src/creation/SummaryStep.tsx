@@ -1,4 +1,4 @@
-import { ADVENTURES, DUNGEON_ADVENTURE, getClass, getRace } from '@jornada/engine';
+import { ADVENTURES, DUNGEON_ADVENTURE, WORLD_ADVENTURE, getClass, getRace } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import type { CharacterDraft, DraftErrors } from '@jornada/engine';
 
@@ -17,6 +17,13 @@ export function SummaryStep({ draft, errors }: { draft: CharacterDraft; errors: 
   const adventureId = useGameStore((s) => s.adventureId);
   const setAdventure = useGameStore((s) => s.setAdventure);
   const adventures = [
+    {
+      id: WORLD_ADVENTURE.id,
+      name: WORLD_ADVENTURE.name,
+      text:
+        'O jogo completo: comece em Pedralva, aceite missões na taverna, explore masmorras, ' +
+        'cure-se no templo, compre equipamento e viaje por 5 regiões até o nível 20.',
+    },
     {
       id: ADVENTURES[0]!.adventure.id,
       name: ADVENTURES[0]!.adventure.name,

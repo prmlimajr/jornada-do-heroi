@@ -39,5 +39,11 @@ export const ladino: CharacterClass = {
       ],
     },
   },
-  features: [{ level: 1, powerId: 'ataque-furtivo' }],
+  features: [
+    { level: 1, powerId: 'ataque-furtivo' },
+    { level: 5, powerId: 'furtivo-veterano' },
+    { level: 9, powerId: 'furtivo-mestre' },
+    { level: 13, powerId: 'furtivo-letal' },
+    { level: 17, powerId: 'furtivo-lendario' },
+  ],
 };

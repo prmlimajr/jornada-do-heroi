@@ -4,10 +4,11 @@ import { useGameStore } from '../state/gameStore';
 import { CharacterSheet } from './CharacterSheet';
 import { InventoryPanel } from './InventoryPanel';
 import { MapPanel } from './MapPanel';
+import { QuestPanel } from './QuestPanel';
 
-type Tab = 'ficha' | 'inventario' | 'mapa';
+type Tab = 'ficha' | 'inventario' | 'missoes' | 'mapa';
 
-/** Barra lateral durante o jogo: ficha, inventário e (em masmorras) mapa, em abas. */
+/** Barra lateral durante o jogo: ficha, inventário, missões (no mundo) e mapa, em abas. */
 export function SidePanel({ game }: { game: GameState }) {
   const [tab, setTab] = useState<Tab>('ficha');
   const act = useGameStore((s) => s.act);
@@ -15,9 +16,10 @@ export function SidePanel({ game }: { game: GameState }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'ficha', label: 'Ficha' },
     { id: 'inventario', label: 'Inventário' },
-    ...(game.dungeon ? [{ id: 'mapa' as const, label: 'Mapa' }] : []),
+    ...(game.world ? [{ id: 'missoes' as const, label: 'Missões' }] : []),
+    ...(game.dungeon || game.world ? [{ id: 'mapa' as const, label: 'Mapa' }] : []),
   ];
-  const current = tab === 'mapa' && !game.dungeon ? 'ficha' : tab;
+  const current = tabs.some((t) => t.id === tab) ? tab : 'ficha';
 
   return (
     <aside className="sheet side-panel" aria-label="Personagem">
@@ -39,6 +41,7 @@ export function SidePanel({ game }: { game: GameState }) {
         <CharacterSheet character={hero} xp={game.xp} gold={game.gold} embedded />
       )}
       {current === 'inventario' && <InventoryPanel game={game} onAct={act} />}
+      {current === 'missoes' && <QuestPanel game={game} />}
       {current === 'mapa' && <MapPanel game={game} />}
     </aside>
   );

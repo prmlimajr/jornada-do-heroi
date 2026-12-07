@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "sim": "tsx engine/sim/combat.ts",
-    "sim:masmorra": "tsx engine/sim/masmorra.ts"
+    "sim:masmorra": "tsx engine/sim/masmorra.ts",
+    "sim:mundo": "tsx engine/sim/mundo.ts",
+    "sim:curva": "tsx engine/sim/curva.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

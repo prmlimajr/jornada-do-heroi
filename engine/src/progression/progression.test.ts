@@ -20,7 +20,7 @@ const scenes: Scene[] = [
       {
         id: 'muito-xp',
         label: 'Muito XP',
-        success: { effects: [{ type: 'addXp', amount: 1000 }] },
+        success: { effects: [{ type: 'addXp', amount: 9500 }] },
       },
       {
         id: 'ratos',
@@ -40,14 +40,6 @@ const start = (hero: Character = testHero(), seed: number | string = 1) =>
   newGame(hero, seed, 'teste', lookup, 'inicio').state;
 const choose = (state: GameState, choiceId: string) =>
   step(state, { type: 'choose', choiceId }, lookup);
-
-/** Escolhe sempre a primeira opção de nível até não haver mais pendências. */
-function resolveAll(state: GameState): GameState {
-  while (state.pendingChoices.length > 0) {
-    state = step(state, availableActions(state, lookup)[0]!.action, lookup).state;
-  }
-  return state;
-}
 
 describe('subida de nível', () => {
   it('ao atingir o XP, sobe o nível, os PV e PM, e oferece 3 poderes', () => {
@@ -81,18 +73,24 @@ describe('subida de nível', () => {
     expect(availableActions(r.state, lookup).map((a) => a.id)).toContain('xp');
   });
 
-  it('com muito XP, sobe um nível por vez até o máximo (5), com atributo no 4', () => {
+  it('com muito XP, sobe um nível por vez até o máximo (20), com atributo a cada 4 níveis', () => {
     let { state } = choose(start(), 'muito-xp');
     const kinds: string[] = [];
     while (state.pendingChoices.length > 0) {
       kinds.push(state.pendingChoices[0]!.kind);
       state = step(state, availableActions(state, lookup)[0]!.action, lookup).state;
     }
-    expect(state.character.level).toBe(5);
-    expect(kinds).toEqual(['power', 'power', 'attribute', 'power', 'power']);
-    expect(state.character.powers).toHaveLength(4);
+    expect(state.character.level).toBe(20);
+    const expected: string[] = [];
+    for (let level = 2; level <= 20; level++) {
+      if (level % 4 === 0) expected.push('attribute');
+      expected.push('power');
+    }
+    expect(kinds).toEqual(expected);
+    expect(state.character.powers).toHaveLength(19);
     expect(state.character.hp).toBe(maxHp(state.character));
-    expect(xpForLevel(6)).toBeNull();
+    expect(xpForLevel(20)).toBe(9500);
+    expect(xpForLevel(21)).toBeNull();
   });
 
   it('o atributo do nível 4 sobe de verdade (Força +1)', () => {
@@ -213,11 +211,22 @@ describe('efeitos dos poderes', () => {
     expect(r.state.combat?.round).toBe(state.combat?.round);
   });
 
-  it('o jogo inteiro chega ao nível 5 escolhendo poderes', () => {
-    let { state } = choose(start(), 'muito-xp');
-    state = resolveAll(state);
-    expect(state.character.level).toBe(5);
-  });
+  it.each(['guerreiro', 'ladino', 'arcanista'])(
+    '%s chega ao nível 20 sempre com 3 poderes para escolher',
+    (classId) => {
+      for (const pick of [0, 1, 2]) {
+        let { state } = choose(start(testHero({ classId })), 'muito-xp');
+        while (state.pendingChoices.length > 0) {
+          const pending = state.pendingChoices[0]!;
+          if (pending.kind === 'power') expect(pending.options).toHaveLength(3);
+          const actions = availableActions(state, lookup);
+          state = step(state, actions[pick % actions.length]!.action, lookup).state;
+        }
+        expect(state.character.level).toBe(20);
+        expect(state.character.powers).toHaveLength(19);
+      }
+    },
+  );
 });
 
 describe('opções de técnica', () => {

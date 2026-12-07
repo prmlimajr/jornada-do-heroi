@@ -14,6 +14,7 @@ import {
   isDown,
   sneakDice,
   spellAttackBonus,
+  spellDamageBonus,
   techniqueFits,
   type Technique,
 } from './attack';
@@ -174,7 +175,12 @@ export function simpleCombatPolicy(
     for (const spell of heroSpells(hero)) {
       if (hero.mp < spell.cost || spell.area) continue;
       for (const element of spell.elements) {
-        const average = knownAdjust(state, target, averageDice(spell.damage), element);
+        const average = knownAdjust(
+          state,
+          target,
+          averageDice(spell.damage) + spellDamageBonus(hero),
+          element,
+        );
         const chance = spell.autoHit ? 1 : hitChance(spellAttackBonus(hero, spell), defense);
         const score = chance * average * weight - (element === combat.spellElement ? 0 : 0.01);
         const candidate: Candidate = {
@@ -192,7 +198,8 @@ export function simpleCombatPolicy(
     const element = spell.elements[0]!;
     const score = alive.reduce((sum, target) => {
       const defense = requireMonster(target.monsterId).defense;
-      const average = knownAdjust(state, target, averageDice(spell.damage), element);
+      const raw = averageDice(spell.damage) + spellDamageBonus(hero);
+      const average = knownAdjust(state, target, raw, element);
       return sum + hitChance(spellAttackBonus(hero, spell), defense) * average * weightOf(target);
     }, 0);
     candidates.push({ action: { type: 'cast', spellId: spell.id }, score: score * 0.9 });

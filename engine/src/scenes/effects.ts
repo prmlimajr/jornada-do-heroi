@@ -5,6 +5,9 @@ import type { GameEvent } from '../game/events';
 import type { GameState } from '../game/state';
 import { addItems, removeItems } from '../items/inventory';
 import { rollLootEffect } from '../items/loot';
+import { questAction } from '../world/quests';
+import { buyItem, sellItem } from '../world/shop';
+import { arrive } from '../world/travel';
 import { evaluateAll } from './conditions';
 import type { Effect } from './types';
 
@@ -86,6 +89,18 @@ function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEve
       return;
     case 'if':
       applyEffects(evaluateAll(effect.when, state) ? effect.then : effect.else, state, rng, events);
+      return;
+    case 'buy':
+      buyItem(state, effect.itemId, effect.price, events);
+      return;
+    case 'sell':
+      sellItem(state, effect.itemId, effect.price, events);
+      return;
+    case 'quest':
+      questAction(state, effect.action, effect.questId, events);
+      return;
+    case 'arrive':
+      arrive(state, rng, effect.regionId, events);
       return;
     case 'endAdventure':
       state.status = 'finished';

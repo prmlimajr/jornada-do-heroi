@@ -3,6 +3,7 @@ import { getItem } from '../content/items';
 import { getMonster } from '../content/monsters';
 import { getLootTable } from '../content/tables/loot';
 import { getTheme } from '../content/dungeons';
+import { getRegion } from '../content/world/regions';
 import { endsAdventure } from './effects';
 import type { Condition, Effect, Outcome, Scene } from './types';
 
@@ -16,11 +17,23 @@ function outcomeTargets(outcome: Outcome | undefined): string[] {
   return targets;
 }
 
+export interface ValidateOptions {
+  /** Cenas de fora do conjunto que podem ser destino de `next` (ex.: a cidade, no mundo). */
+  external?: (sceneId: string) => boolean;
+  /** Exige alguma cena final (endAdventure). Padrão: true. */
+  requireEnding?: boolean;
+}
+
 /**
  * Validador de conteúdo. Devolve a lista de problemas (vazia = ok).
- * Roda nos testes para cada aventura.
+ * Roda nos testes para cada aventura, masmorra gerada, evento de estrada e cidade.
  */
-export function validateScenes(scenes: readonly Scene[], startSceneId: string): string[] {
+export function validateScenes(
+  scenes: readonly Scene[],
+  startSceneId: string,
+  options: ValidateOptions = {},
+): string[] {
+  const external = options.external ?? (() => false);
   const problems: string[] = [];
   const byId = new Map<string, Scene>();
   for (const scene of scenes) {
@@ -57,6 +70,13 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
       }
       if (e.type === 'setFlag') flagsSet.add(e.flag);
       if (e.type === 'addItem' || e.type === 'removeItem') checkItem(e.itemId, where);
+      if (e.type === 'buy' || e.type === 'sell') {
+        checkItem(e.itemId, where);
+        if (e.price < 0) problems.push(`${where}: preço negativo`);
+      }
+      if (e.type === 'arrive' && !getRegion(e.regionId)) {
+        problems.push(`${where}: região "${e.regionId}" não existe`);
+      }
       if (e.type === 'rollLoot' && !getLootTable(e.table)) {
         problems.push(`${where}: tabela de loot "${e.table}" não existe`);
       }
@@ -73,7 +93,9 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
   };
 
   const checkNext = (next: string | undefined, where: string) => {
-    if (next !== undefined && !byId.has(next)) problems.push(`${where}: cena "${next}" não existe`);
+    if (next !== undefined && !byId.has(next) && !external(next)) {
+      problems.push(`${where}: cena "${next}" não existe`);
+    }
   };
 
   const visitOutcome = (outcome: Outcome | undefined, where: string): void => {
@@ -86,6 +108,13 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
       const theme = outcome.dungeon.theme;
       if (theme !== undefined && !getTheme(theme)) {
         problems.push(`${where}: tema de masmorra "${theme}" não existe`);
+      }
+    }
+    if (outcome.travel !== undefined) {
+      if (!getRegion(outcome.travel))
+        problems.push(`${where}: região "${outcome.travel}" não existe`);
+      if (outcome.next || outcome.combat || outcome.dungeon) {
+        problems.push(`${where}: "travel" junto com "next", combate ou masmorra`);
       }
     }
     const combat = outcome.combat;
@@ -173,7 +202,7 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     if (!reached.has(id)) problems.push(`Cena ${id}: inalcançável a partir de ${startSceneId}`);
   }
 
-  if (!scenes.some((s) => endsAdventure(s.onEnter))) {
+  if (options.requireEnding !== false && !scenes.some((s) => endsAdventure(s.onEnter))) {
     problems.push('A aventura não tem nenhuma cena final (endAdventure).');
   }
 

@@ -44,7 +44,14 @@ export type Effect =
   | { type: 'rollLoot'; table: string; times?: number }
   | { type: 'endAdventure'; result: 'victory' | 'retreat' }
   /** Aplica `then` se todas as condições forem verdadeiras; senão, `else`. */
-  | { type: 'if'; when: Condition[]; then: Effect[]; else?: Effect[] };
+  | { type: 'if'; when: Condition[]; then: Effect[]; else?: Effect[] }
+  /** Loja: compra uma unidade pelo preço (se couber na mochila) ou vende uma (não equipada). */
+  | { type: 'buy'; itemId: string; price: number }
+  | { type: 'sell'; itemId: string; price: number }
+  /** Missões do mundo (world/quests.ts): aceitar do quadro, desistir ou receber a recompensa. */
+  | { type: 'quest'; action: 'accept' | 'abandon' | 'claim'; questId: string }
+  /** Chegada à cidade de uma região: renova o quadro de missões e conclui entregas. */
+  | { type: 'arrive'; regionId: string };
 
 export interface TextVariant {
   text: string;
@@ -61,6 +68,8 @@ export interface Outcome {
   next?: string;
   /** Gera uma masmorra nova e entra nela (no lugar de `next`). */
   dungeon?: DungeonSpec;
+  /** Viaja para a cidade de uma região (content/world), com chance de evento na estrada. */
+  travel?: string;
 }
 
 export interface DungeonSpec {
@@ -68,6 +77,8 @@ export interface DungeonSpec {
   theme?: string;
   /** ND alvo. Padrão: o da masmorra atual + 1, ou o nível do herói. */
   nd?: number;
+  /** Masmorra de uma missão aceita (id em `world.quests`). */
+  quest?: string;
 }
 
 export interface EncounterEnemy {
@@ -120,10 +131,12 @@ export interface Scene {
 export interface Adventure {
   id: string;
   name: string;
-  /** Cena inicial. Ignorada em aventuras procedurais. */
+  /** Cena inicial. Ignorada em aventuras procedurais e no mundo. */
   startSceneId: string;
   /** A aventura é uma masmorra gerada na hora (world/dungeon). */
   procedural?: DungeonSpec;
+  /** A aventura é o mapa-múndi: começa na cidade da primeira região (world/). */
+  world?: boolean;
 }
 
 export type SceneLookup = (id: string) => Scene | undefined;

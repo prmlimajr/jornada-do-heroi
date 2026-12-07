@@ -16,6 +16,7 @@ import {
   label,
   sneakDice,
   spellAttackBonus,
+  spellDamageBonus,
   techniqueFits,
 } from './attack';
 import { isMonsterKnown, requireCombat, requireMonster, sneakApplies } from './combat';
@@ -62,7 +63,9 @@ export function combatActions(state: GameState): ActionView[] {
     const roll = spell.autoHit
       ? 'acerta sempre'
       : `${SKILLS[spell.attackSkill].name} ${formatModifier(spellAttackBonus(hero, spell))}`;
-    const detail = `${roll} · ${spell.damage} ${DAMAGE_TYPE_NAMES[element]} · ${spell.cost} PM`;
+    const extra = spellDamageBonus(hero);
+    const dice = extra ? `${spell.damage}+${extra}` : spell.damage;
+    const detail = `${roll} · ${dice} ${DAMAGE_TYPE_NAMES[element]} · ${spell.cost} PM`;
     if (spell.area) {
       add(`cast:${spell.id}`, `Lançar ${name} em todos os inimigos`, detail, {
         type: 'cast',

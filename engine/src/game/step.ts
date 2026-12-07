@@ -8,6 +8,10 @@ import { evaluateAll } from '../scenes/conditions';
 import { applyEffects } from '../scenes/effects';
 import type { Choice, Outcome, Scene, SceneLookup, TextVariant } from '../scenes/types';
 import { startDungeon } from '../world/dungeon/enter';
+import { cityId, cityScene } from '../world/city';
+import { countKills, updateQuests } from '../world/quests';
+import { leaveDungeon, startTravel } from '../world/travel';
+import { START_REGION, getRegion } from '../content/world/regions';
 import { heroAction, requireMonster, startCombat, type CombatStatus } from '../combat/combat';
 import { combatActions, type ActionView } from '../combat/actions';
 import { formatModifier } from '../character/attributes';
@@ -45,9 +49,21 @@ export interface ChoiceView {
 /** O estado é JSON puro, então copiar via JSON é seguro e simples. */
 const deepCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-/** Procura primeiro nas cenas da masmorra gerada (lidas na hora, pois ela pode mudar). */
-function withDungeon(state: GameState, lookup: SceneLookup): SceneLookup {
-  return (id) => state.dungeon?.scenes[id] ?? lookup(id);
+/**
+ * Procura a cena na masmorra gerada, no evento de estrada e na cidade (lidos na hora, pois o
+ * estado muda durante o `step`), e só então no conteúdo fixo.
+ */
+function withWorld(state: GameState, lookup: SceneLookup): SceneLookup {
+  return (id) =>
+    state.dungeon?.scenes[id] ??
+    state.world?.road?.scenes[id] ??
+    cityScene(id, state) ??
+    lookup(id);
+}
+
+/** A cena com esse id, onde quer que ela esteja (masmorra, estrada, cidade ou conteúdo fixo). */
+export function findScene(state: GameState, id: string, lookup: SceneLookup = getScene) {
+  return withWorld(state, lookup)(id);
 }
 
 function requireScene(id: string, lookup: SceneLookup): Scene {
@@ -65,9 +81,12 @@ export function sceneText(scene: Scene, state: GameState): string {
   return pickText(scene.text, state);
 }
 
-/** Nome da aventura atual: o da masmorra gerada, se houver. */
+/** Nome da aventura atual: o da masmorra gerada, ou a cidade e a região, no mundo. */
 export function adventureTitle(state: GameState): string {
-  return state.dungeon?.name ?? getAdventure(state.adventureId)?.name ?? state.adventureId;
+  if (state.dungeon) return state.dungeon.name;
+  const region = state.world && getRegion(state.world.regionId);
+  if (region) return `${region.city.name}, ${region.name}`;
+  return getAdventure(state.adventureId)?.name ?? state.adventureId;
 }
 
 function enterScene(
@@ -78,12 +97,18 @@ function enterScene(
   lookup: SceneLookup,
 ): void {
   const scene = requireScene(sceneId, lookup);
+  // Saiu da masmorra ou da estrada (voltou à cidade): descarta o que era delas.
+  if (state.dungeon && !state.dungeon.scenes[sceneId]) leaveDungeon(state);
+  if (state.world?.road && !state.world.road.scenes[sceneId]) state.world.road = null;
   state.sceneId = sceneId;
   state.sceneVisits[sceneId] = (state.sceneVisits[sceneId] ?? 0) + 1;
   const text = sceneText(scene, state);
   if (text) events.push({ type: 'narration', text });
   applyEffects(scene.onEnter, state, rng, events);
 }
+
+/** Ouro no bolso ao começar a jornada pelo mundo (para a primeira cura ou poção). */
+export const WORLD_STARTING_GOLD = 20;
 
 /** Começa uma aventura nova com um herói recém-criado. */
 export function newGame(
@@ -115,14 +140,29 @@ export function newGame(
     stats: { enemiesDefeated: 0, combatsWon: 0, deathCause: null },
     pendingChoices: [],
     dungeon: null,
+    world: null,
   };
   const rng = new Rng(state.rng);
   const events: GameEvent[] = [];
-  const start =
-    !startSceneId && adventure?.procedural
-      ? startDungeon(state, rng, adventure.procedural, events)
-      : state.sceneId;
-  enterScene(start, state, rng, events, withDungeon(state, lookup));
+  let start = state.sceneId;
+  if (!startSceneId && adventure?.world) {
+    state.world = {
+      regionId: START_REGION,
+      visited: [],
+      inCity: false,
+      quests: [],
+      offers: [],
+      nextQuest: 1,
+      expeditions: 0,
+      questsDone: 0,
+      road: null,
+    };
+    start = cityId(START_REGION);
+    state.gold = WORLD_STARTING_GOLD;
+  } else if (!startSceneId && adventure?.procedural) {
+    start = startDungeon(state, rng, adventure.procedural, events);
+  }
+  enterScene(start, state, rng, events, withWorld(state, lookup));
   state.rng = rng.state;
   return { state, events };
 }
@@ -137,7 +177,7 @@ function isVisible(choice: Choice, state: GameState): boolean {
 /** Escolhas que a UI deve mostrar na cena atual. */
 export function availableChoices(state: GameState, lookup: SceneLookup = getScene): ChoiceView[] {
   if (state.status !== 'playing') return [];
-  const scene = requireScene(state.sceneId, withDungeon(state, lookup));
+  const scene = requireScene(state.sceneId, withWorld(state, lookup));
   return scene.choices
     .filter((choice) => isVisible(choice, state))
     .map((choice) => {
@@ -175,6 +215,10 @@ function resolveOutcome(
     enterScene(startDungeon(state, rng, outcome.dungeon, events), state, rng, events, lookup);
     return;
   }
+  if (outcome.travel) {
+    enterScene(startTravel(state, rng, outcome.travel, events), state, rng, events, lookup);
+    return;
+  }
   if (outcome.next) enterScene(outcome.next, state, rng, events, lookup);
 }
 
@@ -191,6 +235,7 @@ function finishCombatIfOver(
   if (status === 'dead' || !combat) return;
 
   events.push({ type: 'combatEnd', result: status });
+  countKills(state, combat.enemies, events);
   if (status === 'victory') {
     state.stats.combatsWon += 1;
     const xp = combat.enemies.reduce((sum, e) => sum + requireMonster(e.monsterId).xp, 0);
@@ -250,7 +295,7 @@ export function step(
   const next = deepCopy(state);
   const rng = new Rng(next.rng);
   const events: GameEvent[] = [];
-  lookup = withDungeon(next, lookup);
+  lookup = withWorld(next, lookup);
 
   if (next.combat) {
     if (action.type === 'choose') {
@@ -306,6 +351,7 @@ export function step(
     resolveOutcome(outcome, next, rng, events, lookup);
   }
 
+  updateQuests(next, events);
   checkLevelUp(next, rng, events);
   next.turn += 1;
   next.rng = rng.state;

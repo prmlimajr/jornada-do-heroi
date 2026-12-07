@@ -5,10 +5,11 @@ import {
   describeEvent,
   emptyDraft,
   makeRunRecord,
-  newGame,
   newProfile,
   parseBackup,
   recordEnding,
+  buyUpgrade,
+  startRun,
   describeIdleReport,
   formatDuration,
   idleDecision,
@@ -24,6 +25,7 @@ import {
 import type {
   Backup,
   CharacterDraft,
+  Difficulty,
   GameEvent,
   GameState,
   IdleSettings,
@@ -65,6 +67,9 @@ interface GameStore {
   draft: CharacterDraft;
   /** Aventura escolhida no fim da criação: a Cripta (escrita à mão) ou masmorras geradas. */
   adventureId: string;
+  difficulty: Difficulty;
+  /** Herança do cofre escolhida para o novo herói (id), ou null. */
+  heirloomId: string | null;
   runId: string | null;
   runCreatedAt: string | null;
   game: GameState | null;
@@ -78,6 +83,10 @@ interface GameStore {
   cancelCreation: () => void;
   setDraft: (draft: CharacterDraft) => void;
   setAdventure: (adventureId: string) => void;
+  setDifficulty: (difficulty: Difficulty) => void;
+  setHeirloom: (heirloomId: string | null) => void;
+  /** Compra o próximo nível de uma melhoria na loja de legado. */
+  buyLegacy: (upgradeId: string) => Promise<void>;
   startGame: () => void;
   continueRun: (id: string) => Promise<void>;
   deleteRun: (id: string) => Promise<void>;
@@ -104,6 +113,7 @@ function kindOf(event: GameEvent): LogKind {
       return event.success ? 'success' : 'failure';
     case 'damage':
     case 'death':
+    case 'rescue':
       return 'danger';
     case 'xp':
     case 'gold':
@@ -195,7 +205,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     void enqueue(async () => {
       await storage.archiveRun(summarizeRun(record, now()));
       const profile = (await storage.getProfile()) ?? newProfile(now());
-      await storage.saveProfile(recordEnding(profile, game));
+      const updated = recordEnding(profile, game, runId);
+      await storage.saveProfile(updated);
+      set({ profile: updated });
     });
   }
 
@@ -284,6 +296,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     notice: null,
     draft: emptyDraft(),
     adventureId: 'mundo',
+    difficulty: 'normal',
+    heirloomId: null,
     runId: null,
     runCreatedAt: null,
     game: null,
@@ -307,7 +321,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     },
 
-    newRun: () => set({ screen: 'creating', draft: emptyDraft(), notice: null }),
+    newRun: () => set({ screen: 'creating', draft: emptyDraft(), notice: null, heirloomId: null }),
 
     cancelCreation: () => set({ screen: 'home' }),
 
@@ -315,10 +329,37 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setAdventure: (adventureId) => set({ adventureId }),
 
+    setDifficulty: (difficulty) => set({ difficulty }),
+
+    setHeirloom: (heirloomId) => set({ heirloomId }),
+
+    buyLegacy: async (upgradeId) => {
+      try {
+        await saveQueue;
+        const profile = (await storage.getProfile()) ?? newProfile(now());
+        const updated = buyUpgrade(profile, upgradeId);
+        await enqueue(() => storage.saveProfile(updated));
+        set({ profile: updated });
+      } catch (error) {
+        set({ notice: { kind: 'error', text: (error as Error).message } });
+      }
+    },
+
     startGame: () => {
       const result = createCharacter(get().draft);
       if (!result.ok) return;
-      const { state, events } = newGame(result.character, Date.now(), get().adventureId);
+      const { profile, adventureId, difficulty, heirloomId } = get();
+      let started;
+      try {
+        started = startRun(result.character, Date.now(), adventureId, profile, {
+          difficulty,
+          heirloomId,
+        });
+      } catch (error) {
+        set({ notice: { kind: 'error', text: (error as Error).message } });
+        return;
+      }
+      const { state, events } = started;
       const createdAt = now();
       set({
         screen: 'playing',
@@ -332,11 +373,16 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
       persist(null);
       void enqueue(async () => {
-        const profile = (await storage.getProfile()) ?? newProfile(createdAt);
-        await storage.saveProfile({
-          ...profile,
-          totals: { ...profile.totals, runsStarted: profile.totals.runsStarted + 1 },
-        });
+        const stored = (await storage.getProfile()) ?? newProfile(createdAt);
+        const updated = {
+          ...stored,
+          totals: { ...stored.totals, runsStarted: stored.totals.runsStarted + 1 },
+          heirlooms: stored.heirlooms.filter(
+            (h) => started.profile?.heirlooms.some((k) => k.id === h.id) ?? true,
+          ),
+        };
+        await storage.saveProfile(updated);
+        set({ profile: updated, heirloomId: null });
       });
     },
 

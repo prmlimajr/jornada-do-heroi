@@ -187,6 +187,7 @@ describe('fim do combate', () => {
   it('herói a 0 PV morre e guarda a causa', () => {
     const { state, act } = setup({ enemies: [{ monster: 'rato-gigante', count: 2 }] });
     state.character.hp = 1;
+    state.difficulty = 'dificil';
     const r = until(
       state,
       act,

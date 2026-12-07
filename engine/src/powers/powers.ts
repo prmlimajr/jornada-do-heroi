@@ -1,17 +1,21 @@
 import type { Character } from '../character/types';
 import { getClass } from '../content/classes';
+import { getRace } from '../content/races';
 import { requirePower } from '../content/powers';
 import type { Power, PowerEffect } from './types';
 
 /** O mínimo do personagem para saber os poderes dele. */
-export type PowerHolder = Pick<Character, 'classId' | 'level' | 'powers'>;
+export type PowerHolder = Pick<Character, 'classId' | 'level' | 'powers'> & { raceId?: string };
 
-/** Poderes da classe já liberados pelo nível + poderes escolhidos, sem repetição. */
+/** Poderes da raça + da classe já liberados pelo nível + escolhidos, sem repetição. */
 export function heroPowerIds(c: PowerHolder): string[] {
+  const fromRace = (c.raceId ? (getRace(c.raceId)?.traits ?? []) : [])
+    .flatMap((t) => t.effects)
+    .flatMap((e) => (e.type === 'power' ? [e.powerId] : []));
   const fromClass = (getClass(c.classId)?.features ?? [])
     .filter((f) => f.level <= c.level)
     .map((f) => f.powerId);
-  return [...new Set([...fromClass, ...c.powers])];
+  return [...new Set([...fromRace, ...fromClass, ...c.powers])];
 }
 
 export function heroPowers(c: PowerHolder): Power[] {

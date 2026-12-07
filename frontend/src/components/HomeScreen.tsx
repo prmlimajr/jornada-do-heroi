@@ -1,6 +1,20 @@
 import { useRef } from 'react';
-import { adventureTitle, getAdventure, getClass, getRace, maxHp } from '@jornada/engine';
-import type { RunSummary } from '@jornada/engine';
+import {
+  DIFFICULTIES,
+  LEGACY_UPGRADES,
+  adventureTitle,
+  getAdventure,
+  getClass,
+  getItem,
+  getRace,
+  isDifficulty,
+  itemLabel,
+  legacyAvailable,
+  maxHp,
+  nextUpgradeCost,
+  upgradeTier,
+} from '@jornada/engine';
+import type { Profile, RunSummary } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import type { RunListing } from '../storage/types';
 
@@ -77,6 +91,7 @@ function HallOfHeroes({ history }: { history: RunSummary[] }) {
           <th>Aventura</th>
           <th>Desfecho</th>
           <th>XP</th>
+          <th>Legado</th>
           <th>Data</th>
         </tr>
       </thead>
@@ -91,7 +106,15 @@ function HallOfHeroes({ history }: { history: RunSummary[] }) {
                 nível {h.level}
               </span>
             </td>
-            <td>{getAdventure(h.adventureId)?.name ?? h.adventureId}</td>
+            <td>
+              {getAdventure(h.adventureId)?.name ?? h.adventureId}
+              {h.difficulty && isDifficulty(h.difficulty) && (
+                <>
+                  <br />
+                  <span className="muted">{DIFFICULTIES[h.difficulty].label}</span>
+                </>
+              )}
+            </td>
             <td>
               {h.status === 'dead'
                 ? `Morreu${h.deathCause ? `: ${h.deathCause}` : ''}`
@@ -100,11 +123,74 @@ function HallOfHeroes({ history }: { history: RunSummary[] }) {
                   : 'Retirada'}
             </td>
             <td>{h.xp}</td>
+            <td>{h.legacyPoints ?? '—'}</td>
             <td>{formatDate(h.endedAt)}</td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+function LegacyPanel({ profile }: { profile: Profile | null }) {
+  const buy = useGameStore((s) => s.buyLegacy);
+  const points = profile ? legacyAvailable(profile) : 0;
+  return (
+    <section className="home-section" aria-label="Legado">
+      <div className="home-title">
+        <h2>Legado</h2>
+        <p className="legacy-points">
+          <strong>{points}</strong> ponto(s) de legado
+        </p>
+      </div>
+      <p className="muted">
+        Todo herói que termina a jornada, vivo ou morto, deixa pontos de legado: pelo nível, pelos
+        chefes vencidos, pelas missões e regiões. Eles ficam para os próximos.
+      </p>
+      <ul className="legacy-list">
+        {LEGACY_UPGRADES.map((u) => {
+          const tier = profile ? upgradeTier(profile, u.id) : 0;
+          const cost = profile ? nextUpgradeCost(profile, u.id) : (u.costs[0] ?? null);
+          const done = cost === null;
+          const levels = u.costs.length > 1 ? ` (${tier}/${u.costs.length})` : '';
+          return (
+            <li key={u.id} className={`legacy-item${tier > 0 ? ' owned' : ''}`}>
+              <div>
+                <strong>
+                  {u.name}
+                  {levels}
+                </strong>
+                <p className="muted">{u.description}</p>
+              </div>
+              {done ? (
+                <span className="legacy-done">{u.costs.length > 1 ? 'Completo' : 'Liberado'}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={points < cost}
+                  onClick={() => void buy(u.id)}
+                >
+                  {tier > 0 ? 'Melhorar' : 'Liberar'} ({cost})
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {profile && profile.heirlooms.length > 0 && (
+        <p className="muted">
+          No cofre:{' '}
+          {profile.heirlooms
+            .map((h) => {
+              const item = getItem(h.itemId);
+              return `${item ? itemLabel(item) : h.itemId} (de ${h.heroName})`;
+            })
+            .join(', ')}
+          .
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -195,6 +281,8 @@ export function HomeScreen() {
         )}
         <HallOfHeroes history={history} />
       </section>
+
+      <LegacyPanel profile={profile} />
 
       <BackupPanel />
     </div>

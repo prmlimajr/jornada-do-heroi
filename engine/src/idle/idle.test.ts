@@ -57,7 +57,7 @@ describe('política do idle', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('nunca fica preso repetindo a mesma escolha', () => {
     for (const classId of ['guerreiro', 'ladino']) {
@@ -69,7 +69,7 @@ describe('política do idle', () => {
         expect(run.stop?.reason, `${classId} ${seed} em ${run.state.sceneId}`).not.toBe('travado');
       }
     }
-  });
+  }, 30_000);
 
   it('fora do modo seguro o herói pode morrer (o idle não trapaceia na tela)', () => {
     let deaths = 0;

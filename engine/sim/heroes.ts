@@ -43,6 +43,12 @@ export const HEROES: Record<string, Partial<CharacterDraft>> = {
     baseAttributes: { for: -1, des: 2, con: 1, int: 4, sab: 1, car: 0 },
     classSkillChoices: ['percepcao', 'diplomacia'],
   },
+  clerigo: {
+    raceId: 'anao',
+    classId: 'clerigo',
+    baseAttributes: { for: 2, des: 1, con: 2, int: 0, sab: 3, car: 1 },
+    classSkillChoices: ['luta', 'percepcao'],
+  },
 };
 
 /** Herói de nível 1 levado até `level`: poder preferido a cada nível, atributo-chave no 4. */

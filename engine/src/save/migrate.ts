@@ -10,6 +10,7 @@ import { getRegion } from '../content/world/regions';
 import { isCityScene } from '../world/city';
 import { SAVE_VERSION, type GameState } from '../game/state';
 import { IDLE_PROFILES } from '../idle/types';
+import { isDifficulty } from '../meta/difficulty';
 
 export class SaveError extends Error {
   override name = 'SaveError';
@@ -85,6 +86,13 @@ export const MIGRATIONS: readonly Migration[] = [
     ...data,
     idle: { active: false, style: 'equilibrada', autoLevelUp: false, travel: false, speedMs: 700 },
   }),
+  // 6 → 7 (fase 10): dificuldade (as jornadas antigas eram Normal, sem o resgate) e estatísticas
+  // de chefes e resgates. Como a regra de resgate não existia, conta como já usada.
+  (data) => ({
+    ...data,
+    difficulty: 'normal',
+    stats: { ...(data.stats as Record<string, unknown>), bossesDefeated: 0, rescues: 1 },
+  }),
 ];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -152,6 +160,14 @@ function checkShape(d: Record<string, unknown>): void {
   if (d.combat !== null && !isObject(d.combat)) fail('combat');
   if (d.dungeon !== null && !(isObject(d.dungeon) && isObject(d.dungeon.scenes))) fail('dungeon');
   if (d.world !== null && !(isObject(d.world) && Array.isArray(d.world.quests))) fail('world');
+  if (!isDifficulty(d.difficulty)) fail('difficulty');
+  const stats = d.stats;
+  if (
+    !isObject(stats) ||
+    typeof stats.bossesDefeated !== 'number' ||
+    typeof stats.rescues !== 'number'
+  )
+    fail('stats');
   const idle = d.idle;
   if (
     !isObject(idle) ||

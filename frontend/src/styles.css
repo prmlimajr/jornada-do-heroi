@@ -1144,3 +1144,73 @@ body {
   margin: 0 0 0.6rem;
   padding-left: 1.2rem;
 }
+
+/* Legado e dificuldade (fase 10) */
+.card.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.card-lock {
+  font-size: 0.85rem;
+  color: var(--accent);
+  font-style: italic;
+}
+
+.legacy-points {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.legacy-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.legacy-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+.legacy-item p {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
+.legacy-item.owned {
+  border-color: var(--success);
+}
+
+.legacy-done {
+  color: var(--success);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.legacy-item .btn {
+  white-space: nowrap;
+}
+
+.legacy-summary {
+  border-top: 1px solid var(--border);
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.legacy-summary h3 {
+  margin: 0 0 0.25rem;
+  color: var(--accent);
+}
+
+.legacy-summary ul {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+}

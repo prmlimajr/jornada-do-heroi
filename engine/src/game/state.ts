@@ -7,9 +7,10 @@ import type { EquipmentSlot } from '../items/types';
 import type { DungeonState } from '../world/dungeon/types';
 import type { WorldState } from '../world/types';
 import type { IdleSettings } from '../idle/types';
+import type { Difficulty } from '../meta/difficulty';
 
 /** Versão do formato do GameState. Mudou o formato? Incremente e escreva uma migração (fase 4). */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type GameStatus = 'playing' | 'dead' | 'finished';
 
@@ -45,6 +46,8 @@ export interface GameState {
   world: WorldState | null;
   /** Ajustes da auto-exploração (e se ela estava ligada, para o progresso offline). */
   idle: IdleSettings;
+  /** Dificuldade escolhida na criação (fase 10). */
+  difficulty: Difficulty;
 }
 
 export type PendingChoice =
@@ -70,6 +73,10 @@ export interface RunStats {
   enemiesDefeated: number;
   combatsWon: number;
   deathCause: string | null;
+  /** Chefes vencidos (combates marcados `boss`). Conta para o legado. */
+  bossesDefeated: number;
+  /** Vezes que o herói ficou à beira da morte em vez de morrer. */
+  rescues: number;
 }
 
 export type PlayerAction =

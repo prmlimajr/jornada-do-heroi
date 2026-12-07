@@ -85,7 +85,7 @@ export function dungeonChoice(state: GameState, options: DungeonPolicyOptions): 
 
   const potion = hero.inventory.some((i) => i.itemId.startsWith('pocao-de-cura'));
   if (hurt(state, 0.6)) {
-    for (const id of ['descansar', 'acampar', 'oferenda', 'rezar', 'beber']) if (has(id)) return id;
+    for (const id of ['descansar', 'acampar', 'oferenda', 'rezar']) if (has(id)) return id;
   }
   // Muito ferido e sem poção: volta para a entrada e sai.
   if (hurt(state, options.retreatBelow) && !potion) return room === 0 ? 'sair' : 'voltar';

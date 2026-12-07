@@ -11,9 +11,9 @@ import {
   mergeProfiles,
   newProfile,
   parseBackup,
-  recordEnding,
   summarizeRun,
 } from './records';
+import { recordEnding } from '../meta/legacy';
 import { MAX_LOG_LINES } from './types';
 
 const NOW = '2026-12-06T12:00:00.000Z';

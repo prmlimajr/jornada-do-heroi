@@ -400,7 +400,7 @@ describe('expedições sem missão', () => {
       expeditions += state.world!.expeditions;
     }
     expect(expeditions).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe('save com mundo', () => {

@@ -9,16 +9,19 @@
  *   npm run sim:mundo -- --heroi guerreiro
  *   npm run sim:mundo -- --estilo cautelosa  # cautelosa, equilibrada (padrão) ou agressiva
  *   npm run sim:mundo -- --seguro            # modo offline: nunca morre, para antes
+ *   npm run sim:mundo -- --dificuldade dificil  # facil, normal (padrão), dificil ou lendario
  */
 import { parseArgs } from 'node:util';
 import {
   IDLE_PROFILES,
   REGIONS,
   defaultIdleSettings,
+  isDifficulty,
   newGame,
   runIdle,
   type Character,
   type GameState,
+  type Difficulty,
   type IdleStyle,
 } from '../src/index';
 import { HEROES, makeHero } from './heroes';
@@ -29,12 +32,15 @@ const { values } = parseArgs({
     acoes: { type: 'string', default: '8000' },
     estilo: { type: 'string', default: 'equilibrada' },
     seguro: { type: 'boolean', default: false },
+    dificuldade: { type: 'string', default: 'normal' },
     heroi: { type: 'string' },
   },
 });
 const RUNS = Number(values.n);
 const MAX_TURNS = Number(values.acoes);
 if (!(values.estilo! in IDLE_PROFILES)) throw new Error(`Estilo desconhecido: ${values.estilo}`);
+if (!isDifficulty(values.dificuldade))
+  throw new Error(`Dificuldade desconhecida: ${values.dificuldade}`);
 const SETTINGS = {
   ...defaultIdleSettings(),
   active: true,
@@ -45,7 +51,9 @@ const SETTINGS = {
 const stops = new Map<string, number>();
 
 function playRun(hero: Character, seed: number): GameState {
-  const start = newGame(hero, `mundo-${seed}`, 'mundo').state;
+  const start = newGame(hero, `mundo-${seed}`, 'mundo', undefined, undefined, {
+    difficulty: values.dificuldade as Difficulty,
+  }).state;
   const run = runIdle(start, SETTINGS, { maxActions: MAX_TURNS, safe: values.seguro! });
   if (run.stop && run.stop.reason !== 'fim') {
     const key = `${run.stop.reason}@${run.state.sceneId.split('.').slice(0, 2).join('.')}`;
@@ -55,7 +63,7 @@ function playRun(hero: Character, seed: number): GameState {
 }
 
 console.log(
-  `\n${RUNS} jornadas pelo mundo por classe · até ${MAX_TURNS} ações · herói começa no nível 1 · idle ${values.estilo}${values.seguro ? ' (seguro)' : ''}\n`,
+  `\n${RUNS} jornadas pelo mundo por classe · até ${MAX_TURNS} ações · herói começa no nível 1 · idle ${values.estilo}${values.seguro ? ' (seguro)' : ''} · ${values.dificuldade}\n`,
 );
 const pct = (n: number) => `${((100 * n) / RUNS).toFixed(0)}%`;
 for (const [name, draft] of Object.entries(HEROES)) {

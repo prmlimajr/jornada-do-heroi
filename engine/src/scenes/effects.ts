@@ -5,6 +5,7 @@ import type { GameEvent } from '../game/events';
 import type { GameState } from '../game/state';
 import { addItems, removeItems } from '../items/inventory';
 import { rollLootEffect } from '../items/loot';
+import { heroFalls, scaledGold } from '../meta/difficulty';
 import { questAction } from '../world/quests';
 import { buyItem, sellItem } from '../world/shop';
 import { arrive } from '../world/travel';
@@ -47,19 +48,14 @@ function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEve
       events.push({ type: 'xp', amount: effect.amount, total: state.xp });
       return;
     case 'addGold':
-      state.gold = Math.max(0, state.gold + effect.amount);
+      state.gold = Math.max(0, state.gold + scaledGold(state, effect.amount));
       events.push({ type: 'gold', amount: effect.amount, total: state.gold });
       return;
     case 'damage': {
       const amount = Math.max(1, roll(effect.dice, rng).total);
       hero.hp = Math.max(0, hero.hp - amount);
       events.push({ type: 'damage', amount, hp: hero.hp, maxHp: maxHp(hero) });
-      if (hero.hp === 0) {
-        const cause = effect.cause ?? 'os perigos da aventura';
-        state.status = 'dead';
-        state.stats.deathCause = cause;
-        events.push({ type: 'death', name: hero.name, cause });
-      }
+      if (hero.hp === 0) heroFalls(state, effect.cause ?? 'os perigos da aventura', events);
       return;
     }
     case 'heal': {

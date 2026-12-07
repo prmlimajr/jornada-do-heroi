@@ -1,3 +1,4 @@
+import { rulesOf } from '../meta/difficulty';
 import { requireRegion } from '../content/world/regions';
 import { ROAD_EVENTS } from '../content/tables/road';
 import { lootTableForNd } from '../content/tables/loot';
@@ -81,7 +82,10 @@ export function startTravel(state: GameState, rng: Rng, to: string, events: Game
     type: 'narration',
     text: `Você pega a estrada para ${region.city.name}, em ${region.name}.`,
   });
-  const result = weighted(ROAD_EVENTS, (e) => e.weight, rng).build(ctx);
+  const calm = rulesOf(state).calmRoads;
+  const weight = (e: (typeof ROAD_EVENTS)[number]) =>
+    e.id === 'tranquila' ? e.weight * calm : e.weight;
+  const result = weighted(ROAD_EVENTS, weight, rng).build(ctx);
   if (typeof result === 'string') {
     events.push({ type: 'narration', text: result });
     return arrival;

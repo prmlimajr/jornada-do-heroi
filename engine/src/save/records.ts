@@ -1,3 +1,4 @@
+import { legacyBreakdown } from '../meta/legacy';
 import type { GameState } from '../game/state';
 import { SaveError, loadState } from './migrate';
 import {
@@ -6,6 +7,7 @@ import {
   MAX_LOG_LINES,
   PROFILE_VERSION,
   type Backup,
+  type Heirloom,
   type LogLine,
   type Profile,
   type RunRecord,
@@ -20,6 +22,45 @@ export function newProfile(now: string): Profile {
     version: PROFILE_VERSION,
     createdAt: now,
     totals: { runsStarted: 0, victories: 0, deaths: 0 },
+    legacy: { earned: 0, spent: 0 },
+    upgrades: {},
+    heirlooms: [],
+  };
+}
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+/**
+ * Lê um perfil salvo (ou de um backup) e traz para a versão atual. A versão 1 (fases 4 a 9)
+ * não tinha legado: começa com zero pontos, nenhuma melhoria e o cofre vazio.
+ */
+export function loadProfile(raw: unknown): Profile | null {
+  if (!isObject(raw) || !isObject(raw.totals)) return null;
+  const totals = raw.totals;
+  const legacy = isObject(raw.legacy) ? raw.legacy : {};
+  const upgrades: Record<string, number> = {};
+  if (isObject(raw.upgrades)) {
+    for (const [id, tier] of Object.entries(raw.upgrades))
+      if (num(tier) > 0) upgrades[id] = num(tier);
+  }
+  const heirlooms = (Array.isArray(raw.heirlooms) ? raw.heirlooms : []).filter(
+    (h): h is Heirloom =>
+      isObject(h) &&
+      typeof h.id === 'string' &&
+      typeof h.itemId === 'string' &&
+      typeof h.heroName === 'string',
+  );
+  return {
+    version: PROFILE_VERSION,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
+    totals: {
+      runsStarted: num(totals.runsStarted),
+      victories: num(totals.victories),
+      deaths: num(totals.deaths),
+    },
+    legacy: { earned: num(legacy.earned), spent: num(legacy.spent) },
+    upgrades,
+    heirlooms,
   };
 }
 
@@ -77,15 +118,9 @@ export function summarizeRun(record: RunRecord, endedAt: string): RunSummary {
     enemiesDefeated: state.stats.enemiesDefeated,
     startedAt: record.createdAt,
     endedAt,
+    difficulty: state.difficulty,
+    legacyPoints: legacyBreakdown(state).total,
   };
-}
-
-/** Atualiza os totais do perfil quando uma jornada termina. */
-export function recordEnding(profile: Profile, state: GameState): Profile {
-  const totals = { ...profile.totals };
-  if (state.status === 'dead') totals.deaths += 1;
-  if (state.status === 'finished' && state.result === 'victory') totals.victories += 1;
-  return { ...profile, totals };
 }
 
 export function createBackup(
@@ -119,10 +154,6 @@ function isSummary(v: unknown): v is RunSummary {
   );
 }
 
-function isProfile(v: unknown): v is Profile {
-  return isObject(v) && typeof v.version === 'number' && isObject(v.totals);
-}
-
 /** Lê o texto de um arquivo de backup. Jornadas com problema são descartadas e listadas. */
 export function parseBackup(text: string): ParsedBackup {
   let raw: unknown;
@@ -152,7 +183,7 @@ export function parseBackup(text: string): ParsedBackup {
     }
   }
   const history = (Array.isArray(raw.history) ? raw.history : []).filter(isSummary);
-  const profile = isProfile(raw.profile) ? raw.profile : null;
+  const profile = loadProfile(raw.profile);
 
   return {
     backup: {
@@ -167,9 +198,17 @@ export function parseBackup(text: string): ParsedBackup {
   };
 }
 
-/** Junta dois perfis: os totais ficam com o maior valor de cada um. */
+/**
+ * Junta dois perfis: totais, pontos e melhorias ficam com o maior valor de cada um; as heranças
+ * se somam (sem repetir a mesma jornada).
+ */
 export function mergeProfiles(a: Profile | null, b: Profile | null): Profile | null {
   if (!a || !b) return a ?? b;
+  const upgrades = { ...a.upgrades };
+  for (const [id, tier] of Object.entries(b.upgrades))
+    upgrades[id] = Math.max(upgrades[id] ?? 0, tier);
+  const heirlooms = [...a.heirlooms];
+  for (const h of b.heirlooms) if (!heirlooms.some((x) => x.id === h.id)) heirlooms.push(h);
   return {
     ...a,
     createdAt: a.createdAt < b.createdAt ? a.createdAt : b.createdAt,
@@ -178,5 +217,11 @@ export function mergeProfiles(a: Profile | null, b: Profile | null): Profile | n
       victories: Math.max(a.totals.victories, b.totals.victories),
       deaths: Math.max(a.totals.deaths, b.totals.deaths),
     },
+    legacy: {
+      earned: Math.max(a.legacy.earned, b.legacy.earned),
+      spent: Math.max(a.legacy.spent, b.legacy.spent),
+    },
+    upgrades,
+    heirlooms,
   };
 }

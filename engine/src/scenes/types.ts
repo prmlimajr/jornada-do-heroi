@@ -99,6 +99,8 @@ export interface CombatSpec {
   fled?: Outcome;
   /** Padrão: true. */
   canFlee?: boolean;
+  /** Luta contra um chefe: conta em `stats.bossesDefeated` (e no legado). */
+  boss?: boolean;
   /** Vitória ao derrubar só estes inimigos (ids de instância). Padrão: todos. */
   victoryWhen?: string[];
 }

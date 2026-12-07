@@ -115,11 +115,13 @@ export function CharacterSheet({ character, preview = false, xp, gold, embedded 
             {t.name}
           </li>
         ))}
-        {heroPowers(character).map((p) => (
-          <li key={p.id} title={p.description}>
-            {p.name}
-          </li>
-        ))}
+        {heroPowers(character)
+          .filter((p) => p.source !== 'raca')
+          .map((p) => (
+            <li key={p.id} title={p.description}>
+              {p.name}
+            </li>
+          ))}
       </ul>
     </Frame>
   );

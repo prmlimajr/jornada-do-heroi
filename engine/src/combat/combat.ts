@@ -6,6 +6,7 @@ import { capitalize, type GameEvent } from '../game/events';
 import type { CombatState, GameState, PlayerAction } from '../game/state';
 import type { CombatSpec } from '../scenes/types';
 import { useItem } from '../items/use';
+import { heroFalls, rulesOf } from '../meta/difficulty';
 import { heroPowers, powerEffects } from '../powers/powers';
 import {
   RANGED_IN_MELEE_PENALTY,
@@ -27,7 +28,8 @@ import {
 } from './attack';
 import { DAMAGE_TYPE_NAMES, type Combatant, type DamageType, type Monster } from './types';
 
-export type CombatStatus = 'ongoing' | 'victory' | 'fled' | 'dead';
+/** `rescued`: o herói caiu e ficou à beira da morte; a luta acaba como uma fuga. */
+export type CombatStatus = 'ongoing' | 'victory' | 'fled' | 'rescued' | 'dead';
 
 /** Marca no bestiário de que o monstro foi examinado com sucesso (tudo sobre ele é conhecido). */
 export const KNOWN_FACT = 'examinado';
@@ -54,7 +56,8 @@ export function heroDefense(state: GameState): number {
   return defense(state.character) + defending + (combat?.heroWard ?? 0);
 }
 
-function buildEnemies(spec: CombatSpec): Combatant[] {
+/** Monta os inimigos; `hpScale` vem da dificuldade. */
+function buildEnemies(spec: CombatSpec, hpScale = 1): Combatant[] {
   const enemies: Combatant[] = [];
   for (const entry of spec.enemies) {
     const monster = requireMonster(entry.monster);
@@ -67,8 +70,8 @@ function buildEnemies(spec: CombatSpec): Combatant[] {
         monsterId: monster.id,
         name: numbered ? `${monster.name} ${i}` : monster.name,
         article: monster.article,
-        hp: monster.hp,
-        maxHp: monster.hp,
+        hp: Math.max(1, Math.round(monster.hp * hpScale)),
+        maxHp: Math.max(1, Math.round(monster.hp * hpScale)),
         distance: entry.distance ?? 'perto',
         hasActed: false,
       });
@@ -84,7 +87,7 @@ export function startCombat(
   rng: Rng,
   events: GameEvent[],
 ): CombatStatus {
-  const enemies = buildEnemies(spec);
+  const enemies = buildEnemies(spec, rulesOf(state).enemyHp);
   const heroInit = d20(rng) + skillBonus(state.character, 'iniciativa');
   const rolls = enemies.map((e) => ({
     id: e.id,
@@ -530,9 +533,11 @@ function runEnemyTurns(
       events.push({ type: 'narration', text: `${capitalize(label(enemy))} ainda está atordoado.` });
       continue;
     }
+    const rescues = state.stats.rescues;
     enemyTurn(enemy, state, rng, events);
     enemy.hasActed = true;
     if (state.status === 'dead') return 'dead';
+    if (state.stats.rescues > rescues) return 'rescued';
   }
   return 'ongoing';
 }
@@ -554,12 +559,12 @@ function enemyTurn(enemy: Combatant, state: GameState, rng: Rng, events: GameEve
   const penalty =
     attack.kind === 'ranged' && enemy.distance === 'perto' ? RANGED_IN_MELEE_PENALTY : 0;
   const natural = d20(rng);
-  const bonus = attack.bonus - penalty;
+  const bonus = attack.bonus - penalty + rulesOf(state).enemyAttack;
   const total = natural + bonus;
   const heroDef = heroDefense(state);
   const hit = natural !== 1 && (natural === 20 || total >= heroDef);
   const crit = hit && natural === 20;
-  const damage = hit ? rollDamage(attack.damage, 0, crit ? 2 : 1, rng) : 0;
+  const damage = hit ? rollDamage(attack.damage, rulesOf(state).enemyDamage, crit ? 2 : 1, rng) : 0;
   if (hit) hero.hp = Math.max(0, hero.hp - damage);
 
   events.push({
@@ -581,9 +586,5 @@ function enemyTurn(enemy: Combatant, state: GameState, rng: Rng, events: GameEve
     targetMaxHp: maxHp(hero),
   });
 
-  if (hero.hp === 0) {
-    state.status = 'dead';
-    state.stats.deathCause = label(enemy);
-    events.push({ type: 'death', name: hero.name, cause: label(enemy) });
-  }
+  if (hero.hp === 0) heroFalls(state, label(enemy), events);
 }

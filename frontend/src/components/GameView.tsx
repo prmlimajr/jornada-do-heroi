@@ -1,4 +1,4 @@
-import { adventureTitle, availableActions } from '@jornada/engine';
+import { DIFFICULTIES, adventureTitle, availableActions, legacyBreakdown } from '@jornada/engine';
 import type { ActionView, GameState } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import { ChoicePanel, type ChoiceOption } from './ChoicePanel';
@@ -11,6 +11,28 @@ function toOption(view: ActionView): ChoiceOption {
   const option: ChoiceOption = { id: view.id, label: view.label, disabled: view.locked };
   if (view.detail) option.detail = view.detail;
   return option;
+}
+
+function LegacySummary({ game }: { game: GameState }) {
+  const legacy = legacyBreakdown(game);
+  return (
+    <div className="legacy-summary">
+      <h3>Legado: +{legacy.total} ponto(s)</h3>
+      <ul>
+        {legacy.lines.map((l) => (
+          <li key={l.label}>
+            {l.label}: {l.points}
+          </li>
+        ))}
+        {legacy.multiplier !== 1 && (
+          <li>
+            Dificuldade {DIFFICULTIES[game.difficulty].label}: ×{legacy.multiplier}
+          </li>
+        )}
+      </ul>
+      <p className="muted">Gaste os pontos na tela inicial, em Legado.</p>
+    </div>
+  );
 }
 
 interface EndPanelProps {
@@ -60,6 +82,7 @@ function EndPanel({ game, onNewRun, onHome }: EndPanelProps) {
         <dt>Ouro</dt>
         <dd>{game.gold}</dd>
       </dl>
+      <LegacySummary game={game} />
       <p className="muted">A jornada foi registrada no Salão dos Heróis.</p>
       <div className="end-actions">
         <button type="button" className="btn btn-primary" onClick={onNewRun} autoFocus>

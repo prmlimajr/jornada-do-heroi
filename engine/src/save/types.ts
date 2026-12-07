@@ -33,13 +33,29 @@ export interface RunSummary {
   enemiesDefeated: number;
   startedAt: string;
   endedAt: string;
+  /** Fase 10 (ausentes nos resumos antigos). */
+  difficulty?: string;
+  legacyPoints?: number;
 }
 
-/** Dados que sobrevivem entre jornadas (store `profile`). Legado e conquistas entram depois. */
+/** Item deixado no cofre da família por um herói que se foi. */
+export interface Heirloom {
+  /** Id da jornada de origem (único no cofre). */
+  id: string;
+  itemId: string;
+  heroName: string;
+}
+
+/** Dados que sobrevivem entre jornadas (store `profile`). */
 export interface Profile {
   version: number;
   createdAt: string;
   totals: { runsStarted: number; victories: number; deaths: number };
+  /** Pontos de legado: ganhos no fim das jornadas e gastos na loja de legado. */
+  legacy: { earned: number; spent: number };
+  /** Melhorias compradas: id → nível. */
+  upgrades: Record<string, number>;
+  heirlooms: Heirloom[];
 }
 
 /** Arquivo de backup exportado/importado. */
@@ -54,7 +70,7 @@ export interface Backup {
 
 export const BACKUP_FORMAT = 'jornada-do-heroi';
 export const BACKUP_VERSION = 1;
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 /** Quantas linhas do log guardar por jornada. */
 export const MAX_LOG_LINES = 300;
 /** Quantos autosaves anteriores manter por jornada. */

@@ -9,7 +9,9 @@ export type TraitEffect =
   /** PM extra por nível. */
   | { type: 'maxMp'; perLevel: number }
   /** Perícias treinadas extras, de livre escolha. */
-  | { type: 'extraTrainedSkills'; count: number };
+  | { type: 'extraTrainedSkills'; count: number }
+  /** Um poder (de content/powers, com `source: 'raca'`) que a raça já traz. */
+  | { type: 'power'; powerId: string };
 
 export interface Trait {
   id: string;

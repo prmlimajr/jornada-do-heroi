@@ -3,6 +3,7 @@ import {
   MAX_SNAPSHOTS,
   createBackup,
   loadRunRecord,
+  loadProfile,
   mergeProfiles,
   type Backup,
   type Profile,
@@ -157,7 +158,7 @@ export function createIndexedDbStorage(name = DB_NAME): GameStorage {
 
     async getProfile() {
       const db = await dbPromise;
-      return (await db.get('profile', PROFILE_KEY)) ?? null;
+      return loadProfile((await db.get('profile', PROFILE_KEY)) ?? null);
     },
 
     async saveProfile(profile) {
@@ -190,7 +191,10 @@ export function createIndexedDbStorage(name = DB_NAME): GameStorage {
       const history = tx.objectStore('history');
       for (const summary of backup.history) await history.put(summary);
       const profiles = tx.objectStore('profile');
-      const merged = mergeProfiles((await profiles.get(PROFILE_KEY)) ?? null, backup.profile);
+      const merged = mergeProfiles(
+        loadProfile((await profiles.get(PROFILE_KEY)) ?? null),
+        backup.profile,
+      );
       if (merged) await profiles.put(merged, PROFILE_KEY);
       await tx.done;
       return { runs: runCount, history: backup.history.length };

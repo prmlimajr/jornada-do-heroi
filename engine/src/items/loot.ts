@@ -1,3 +1,4 @@
+import { scaledGold } from '../meta/difficulty';
 import { roll } from '../core/dice';
 import type { Rng } from '../core/rng';
 import { getLootTable, lootTableForNd, type LootTable } from '../content/tables/loot';
@@ -30,7 +31,7 @@ export function rollTable(table: LootTable, rng: Rng, loot: Loot): void {
 /** Entrega o loot ao herói: ouro e itens (o que não couber fica para trás). */
 export function grantLoot(loot: Loot, state: GameState, events: GameEvent[]): void {
   if (loot.gold > 0) {
-    state.gold += loot.gold;
+    state.gold += scaledGold(state, loot.gold);
     events.push({ type: 'gold', amount: loot.gold, total: state.gold });
   }
   for (const [itemId, qty] of loot.items) addItems(state.character, itemId, qty, events);

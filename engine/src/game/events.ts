@@ -71,7 +71,9 @@ export type GameEvent =
     }
   /** Chegou a uma região do mapa-múndi. */
   | { type: 'region'; name: string; levels: [number, number]; first: boolean }
-  | { type: 'combatEnd'; result: 'victory' | 'fled' };
+  | { type: 'combatEnd'; result: 'victory' | 'fled' | 'rescued' }
+  /** O herói caiu, mas a dificuldade o deixou à beira da morte (1 PV). */
+  | { type: 'rescue'; cause: string; goldLost: number; rescuesLeft: number };
 
 const ITEM_TEXT: Record<'gain' | 'lose' | 'leftBehind' | 'use', (item: string) => string> = {
   gain: (item) => `Você pega ${item}.`,
@@ -155,7 +157,21 @@ export function describeEvent(event: GameEvent): string {
     case 'equip':
       return event.equipped ? `Você equipa ${event.item}.` : `Você guarda ${event.item}.`;
     case 'combatEnd':
+      if (event.result === 'rescued') return 'A luta acaba sem você.';
       return event.result === 'victory' ? 'Vitória no combate!' : 'Você escapa do combate.';
+    case 'rescue': {
+      const gold =
+        event.goldLost > 0
+          ? ` Quando acorda, faltam ${event.goldLost} peças de ouro na bolsa.`
+          : '';
+      const left =
+        event.rescuesLeft === Infinity
+          ? ''
+          : event.rescuesLeft === 0
+            ? ' Da próxima vez, não haverá volta.'
+            : '';
+      return `Derrubado por ${event.cause}, você fica à beira da morte, mas o destino ainda não terminou com você. Acorda com 1 PV.${gold}${left}`;
+    }
   }
 }
 

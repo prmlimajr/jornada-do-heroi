@@ -197,7 +197,7 @@ export {
 } from './progression/levels';
 
 // Save
-export type { Backup, LogLine, Profile, RunRecord, RunSummary } from './save/types';
+export type { Backup, Heirloom, LogLine, Profile, RunRecord, RunSummary } from './save/types';
 export { MAX_LOG_LINES, MAX_SNAPSHOTS, BACKUP_FORMAT } from './save/types';
 export { SaveError, migrateState, checkContent, loadState, MIGRATIONS } from './save/migrate';
 export type { Migration } from './save/migrate';
@@ -206,7 +206,7 @@ export {
   makeRunRecord,
   loadRunRecord,
   summarizeRun,
-  recordEnding,
+  loadProfile,
   createBackup,
   parseBackup,
   mergeProfiles,
@@ -240,3 +240,31 @@ export type { DungeonPolicyOptions } from './idle/dungeon';
 export { POWER_PREFERENCE, levelUpAction, preferred } from './idle/powers';
 export { bestEquipUpgrade, gearGain } from './idle/gear';
 export { setIdleSettings } from './game/step';
+
+// Legado e dificuldade (fase 10)
+export { DIFFICULTIES, DIFFICULTY_IDS, isDifficulty, rulesOf } from './meta/difficulty';
+export type { Difficulty, DifficultyRules } from './meta/difficulty';
+export {
+  MAX_HEIRLOOMS,
+  buyUpgrade,
+  canUseHeirlooms,
+  isLocked,
+  legacyAvailable,
+  legacyBreakdown,
+  nextUpgradeCost,
+  recordEnding,
+  startRun,
+  startingBonuses,
+  unlockerOf,
+  upgradeTier,
+} from './meta/legacy';
+export type {
+  LegacyBreakdown,
+  LegacyLine,
+  RunSetup,
+  StartedRun,
+  StartingBonuses,
+} from './meta/legacy';
+export { LEGACY_UPGRADES, getLegacyUpgrade } from './content/legacy';
+export type { LegacyKind, LegacyUpgrade } from './content/legacy';
+export type { NewGameOptions } from './game/step';

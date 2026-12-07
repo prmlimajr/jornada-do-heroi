@@ -583,6 +583,7 @@ export const criptaScenes: Scene[] = [
               { monster: 'aldo-enfeiticado', id: 'aldo' },
               { monster: 'caveira-sussurrante', id: 'caveira', distance: 'longe' },
             ],
+            boss: true,
             victoryWhen: ['caveira'],
             victory: {
               text:

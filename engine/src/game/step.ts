@@ -28,6 +28,7 @@ import { SKILLS } from '../character/skills';
 import type { GameEvent } from './events';
 import { SAVE_VERSION, type GameState, type PlayerAction } from './state';
 import { defaultIdleSettings, type IdleSettings } from '../idle/types';
+import { scaledGold, type Difficulty } from '../meta/difficulty';
 
 export interface StepResult {
   state: GameState;
@@ -112,12 +113,17 @@ function enterScene(
 export const WORLD_STARTING_GOLD = 20;
 
 /** Começa uma aventura nova com um herói recém-criado. */
+export interface NewGameOptions {
+  difficulty?: Difficulty;
+}
+
 export function newGame(
   character: Character,
   seed: number | string,
   adventureId = 'cripta-do-moinho',
   lookup: SceneLookup = getScene,
   startSceneId?: string,
+  options: NewGameOptions = {},
 ): StepResult {
   const adventure = getAdventure(adventureId);
   if (!startSceneId && !adventure) throw new Error(`Aventura desconhecida: ${adventureId}`);
@@ -138,11 +144,12 @@ export function newGame(
     turn: 0,
     combat: null,
     bestiary: {},
-    stats: { enemiesDefeated: 0, combatsWon: 0, deathCause: null },
+    stats: { enemiesDefeated: 0, combatsWon: 0, deathCause: null, bossesDefeated: 0, rescues: 0 },
     pendingChoices: [],
     dungeon: null,
     world: null,
     idle: defaultIdleSettings(),
+    difficulty: options.difficulty ?? 'normal',
   };
   const rng = new Rng(state.rng);
   const events: GameEvent[] = [];
@@ -160,7 +167,7 @@ export function newGame(
       road: null,
     };
     start = cityId(START_REGION);
-    state.gold = WORLD_STARTING_GOLD;
+    state.gold = scaledGold(state, WORLD_STARTING_GOLD);
   } else if (!startSceneId && adventure?.procedural) {
     start = startDungeon(state, rng, adventure.procedural, events);
   }
@@ -240,6 +247,7 @@ function finishCombatIfOver(
   countKills(state, combat.enemies, events);
   if (status === 'victory') {
     state.stats.combatsWon += 1;
+    if (combat.spec.boss) state.stats.bossesDefeated += 1;
     const xp = combat.enemies.reduce((sum, e) => sum + requireMonster(e.monsterId).xp, 0);
     // Texto e efeitos da vitória, depois o loot, e só então a cena seguinte.
     const { next: nextScene, ...victory } = combat.spec.victory;

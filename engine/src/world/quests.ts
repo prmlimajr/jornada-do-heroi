@@ -5,6 +5,7 @@ import type { Combatant } from '../combat/types';
 import type { Rng } from '../core/rng';
 import type { GameEvent } from '../game/events';
 import type { GameState } from '../game/state';
+import { scaledGold } from '../meta/difficulty';
 import { dungeonName, questFlag, weighted } from './dungeon/generate';
 import { midSentence, withPreposition } from './dungeon/text';
 import type { Quest, QuestKind, Region } from './types';
@@ -175,7 +176,7 @@ export function questAction(
   if (!quest.done) throw new Error('A missão ainda não foi cumprida.');
   world.questsDone += 1;
   events.push({ type: 'quest', change: 'claimed', title: quest.title });
-  state.gold += quest.reward.gold;
+  state.gold += scaledGold(state, quest.reward.gold);
   events.push({ type: 'gold', amount: quest.reward.gold, total: state.gold });
   state.xp += quest.reward.xp;
   events.push({ type: 'xp', amount: quest.reward.xp, total: state.xp });

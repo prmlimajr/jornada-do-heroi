@@ -261,6 +261,7 @@ function boss(ctx: RoomContext): RoomContent {
           success: {
             combat: {
               enemies,
+              boss: true,
               victory: ctx.pass('O chefe tomba, e com ele o silêncio volta ao lugar.'),
               fled: { next: ctx.parentSceneId },
             },

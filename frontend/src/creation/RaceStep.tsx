@@ -1,4 +1,13 @@
-import { ATTRIBUTES, ATTRIBUTE_INFO, RACES, formatModifier, getRace } from '@jornada/engine';
+import {
+  ATTRIBUTES,
+  ATTRIBUTE_INFO,
+  RACES,
+  formatModifier,
+  getRace,
+  isLocked,
+  unlockerOf,
+} from '@jornada/engine';
+import { useGameStore } from '../state/gameStore';
 import type { AttributeId, Race } from '@jornada/engine';
 import type { StepProps } from './CharacterCreation';
 
@@ -15,6 +24,7 @@ function bonusText(race: Race): string {
 
 export function RaceStep({ draft, onChange }: StepProps) {
   const selected = getRace(draft.raceId);
+  const profile = useGameStore((s) => s.profile);
 
   const choose = (raceId: string) => {
     if (raceId === draft.raceId) return;
@@ -31,25 +41,34 @@ export function RaceStep({ draft, onChange }: StepProps) {
     <div>
       <h2>Raça</h2>
       <div className="cards" role="radiogroup" aria-label="Raças">
-        {RACES.map((race) => (
-          <button
-            key={race.id}
-            type="button"
-            role="radio"
-            aria-checked={race.id === draft.raceId}
-            className={`card ${race.id === draft.raceId ? 'selected' : ''}`}
-            onClick={() => choose(race.id)}
-          >
-            <strong>{race.name}</strong>
-            <span className="card-tag">{bonusText(race)}</span>
-            <span>{race.description}</span>
-            {race.traits.map((trait) => (
-              <span key={trait.id} className="card-trait">
-                <em>{trait.name}.</em> {trait.description}
-              </span>
-            ))}
-          </button>
-        ))}
+        {RACES.map((race) => {
+          const locked = isLocked(profile, 'raca', race.id);
+          return (
+            <button
+              key={race.id}
+              type="button"
+              role="radio"
+              aria-checked={race.id === draft.raceId}
+              className={`card ${race.id === draft.raceId ? 'selected' : ''}${locked ? ' locked' : ''}`}
+              disabled={locked}
+              onClick={() => choose(race.id)}
+            >
+              <strong>{race.name}</strong>
+              {locked && (
+                <span className="card-lock">
+                  Bloqueada: libere no Legado ({unlockerOf('raca', race.id)?.costs[0]} pontos)
+                </span>
+              )}
+              <span className="card-tag">{bonusText(race)}</span>
+              <span>{race.description}</span>
+              {race.traits.map((trait) => (
+                <span key={trait.id} className="card-trait">
+                  <em>{trait.name}.</em> {trait.description}
+                </span>
+              ))}
+            </button>
+          );
+        })}
       </div>
 
       {selected?.freeAttributeBonus && (

@@ -181,7 +181,11 @@ describe('step', () => {
 
   it('PV a zero mata o herói e interrompe os efeitos seguintes', () => {
     const { state } = start();
-    const r = step(state, { type: 'choose', choiceId: 'abismo' }, lookup);
+    const r = step(
+      { ...state, difficulty: 'dificil' },
+      { type: 'choose', choiceId: 'abismo' },
+      lookup,
+    );
     expect(r.state.status).toBe('dead');
     expect(r.state.character.hp).toBe(0);
     expect(r.state.xp).toBe(0);

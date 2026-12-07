@@ -5,7 +5,17 @@ import type { GameEvent } from '../game/events';
 import type { GameState } from '../game/state';
 import { addItems, removeItems } from '../items/inventory';
 import { rollLootEffect } from '../items/loot';
+import { evaluateAll } from './conditions';
 import type { Effect } from './types';
+
+/** Os efeitos sempre terminam a aventura (direto ou nos dois ramos de um `if`)? */
+export function endsAdventure(effects: readonly Effect[] | undefined): boolean {
+  return (effects ?? []).some(
+    (e) =>
+      e.type === 'endAdventure' ||
+      (e.type === 'if' && endsAdventure(e.then) && endsAdventure(e.else)),
+  );
+}
 
 /**
  * Aplica efeitos ao estado (que já é uma cópia de trabalho dentro do `step`).
@@ -73,6 +83,9 @@ function applyEffect(effect: Effect, state: GameState, rng: Rng, events: GameEve
       return;
     case 'rollLoot':
       rollLootEffect(effect.table, effect.times ?? 1, state, rng, events);
+      return;
+    case 'if':
+      applyEffects(evaluateAll(effect.when, state) ? effect.then : effect.else, state, rng, events);
       return;
     case 'endAdventure':
       state.status = 'finished';

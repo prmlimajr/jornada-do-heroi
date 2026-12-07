@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getPower } from './powers';
 import { ATTRIBUTES } from '../character/attributes';
 import { SKILL_IDS } from '../character/skills';
 import { CLASSES } from './classes';
@@ -43,6 +44,7 @@ describe('conteúdo: classes', () => {
     expect(choose.count).toBeLessThanOrEqual(choose.options.length);
 
     expect(cls.features.some((f) => f.level === 1)).toBe(true);
-    expect(duplicates(cls.features.map((f) => f.id))).toEqual([]);
+    expect(duplicates(cls.features.map((f) => f.powerId))).toEqual([]);
+    for (const f of cls.features) expect(getPower(f.powerId)?.source, f.powerId).toBe(cls.id);
   });
 });

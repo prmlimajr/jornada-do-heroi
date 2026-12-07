@@ -1,8 +1,9 @@
-import { availableActions, getAdventure } from '@jornada/engine';
+import { adventureTitle, availableActions } from '@jornada/engine';
 import type { ActionView, GameState } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import { ChoicePanel, type ChoiceOption } from './ChoicePanel';
 import { CombatPanel } from './CombatPanel';
+import { LevelUpPanel } from './LevelUpPanel';
 import { LogPanel } from './LogPanel';
 
 function toOption(view: ActionView): ChoiceOption {
@@ -26,7 +27,13 @@ function EndPanel({ game, onNewRun, onHome }: EndPanelProps) {
       {!victory && stats.deathCause && <p className="death-cause">Causa: {stats.deathCause}.</p>}
       <dl className="run-summary">
         <dt>Aventura</dt>
-        <dd>{getAdventure(game.adventureId)?.name}</dd>
+        <dd>{adventureTitle(game)}</dd>
+        {game.dungeon && (
+          <>
+            <dt>Masmorras</dt>
+            <dd>{game.dungeon.depth}</dd>
+          </>
+        )}
         <dt>Ações</dt>
         <dd>{game.turn}</dd>
         <dt>Locais visitados</dt>
@@ -61,12 +68,16 @@ export function GameView({ game }: { game: GameState }) {
 
   return (
     <>
-      <p className="adventure-title">{getAdventure(game.adventureId)?.name}</p>
+      <p className="adventure-title">{adventureTitle(game)}</p>
       <LogPanel entries={log} />
       {game.status === 'playing' ? (
         <>
           <CombatPanel game={game} />
-          <ChoicePanel choices={availableActions(game).map(toOption)} onChoose={act} />
+          {game.pendingChoices.length > 0 && !game.combat ? (
+            <LevelUpPanel game={game} onChoose={act} />
+          ) : (
+            <ChoicePanel choices={availableActions(game).map(toOption)} onChoose={act} />
+          )}
         </>
       ) : (
         <EndPanel game={game} onNewRun={newRun} onHome={() => void goHome()} />

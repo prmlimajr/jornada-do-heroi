@@ -1,4 +1,5 @@
-import { getClass, getRace } from '@jornada/engine';
+import { ADVENTURES, DUNGEON_ADVENTURE, getClass, getRace } from '@jornada/engine';
+import { useGameStore } from '../state/gameStore';
 import type { CharacterDraft, DraftErrors } from '@jornada/engine';
 
 const STEP_NAMES: Record<keyof DraftErrors, string> = {
@@ -13,6 +14,22 @@ export function SummaryStep({ draft, errors }: { draft: CharacterDraft; errors: 
   const race = getRace(draft.raceId);
   const cls = getClass(draft.classId);
   const problems = Object.entries(errors) as [keyof DraftErrors, string[]][];
+  const adventureId = useGameStore((s) => s.adventureId);
+  const setAdventure = useGameStore((s) => s.setAdventure);
+  const adventures = [
+    {
+      id: ADVENTURES[0]!.adventure.id,
+      name: ADVENTURES[0]!.adventure.name,
+      text: 'Uma aventura curta, escrita à mão: o moleiro sumiu e o moinho brilha verde à noite.',
+    },
+    {
+      id: DUNGEON_ADVENTURE.id,
+      name: DUNGEON_ADVENTURE.name,
+      text:
+        'Uma masmorra nova a cada jornada: cripta, caverna ou covil de bandidos. Vencido o ' +
+        'chefe, você pode sair vitorioso ou descer para outra, mais perigosa.',
+    },
+  ];
 
   return (
     <div>
@@ -20,6 +37,22 @@ export function SummaryStep({ draft, errors }: { draft: CharacterDraft; errors: 
       <p>
         {race?.name ?? '?'} · {cls?.name ?? '?'} · nível 1
       </p>
+      <h3>Aventura</h3>
+      <div className="cards" role="radiogroup" aria-label="Aventura">
+        {adventures.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            role="radio"
+            aria-checked={a.id === adventureId}
+            className={`card ${a.id === adventureId ? 'selected' : ''}`}
+            onClick={() => setAdventure(a.id)}
+          >
+            <strong>{a.name}</strong>
+            <span>{a.text}</span>
+          </button>
+        ))}
+      </div>
       {problems.length === 0 ? (
         <p className="muted">
           A ficha ao lado mostra como seu herói começa. Quando estiver pronto, parta em jornada.

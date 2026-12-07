@@ -20,6 +20,10 @@ export function evaluate(condition: Condition, state: GameState): boolean {
       return (state.sceneVisits[state.sceneId] ?? 0) > 1;
     case 'hasItem':
       return itemCount(state.character, condition.itemId) >= (condition.qty ?? 1);
+    case 'visited':
+      return (state.sceneVisits[condition.sceneId] ?? 0) > 0;
+    case 'gold':
+      return state.gold >= condition.amount;
   }
 }
 

@@ -1,8 +1,11 @@
 import { getClass } from '../content/classes';
+import { getTheme } from '../content/dungeons';
 import { getItem } from '../content/items';
 import { getMonster } from '../content/monsters';
+import { getPower } from '../content/powers';
 import { getRace } from '../content/races';
 import { getScene } from '../content/scenes';
+import { validateScenes } from '../scenes/validate';
 import { SAVE_VERSION, type GameState } from '../game/state';
 
 export class SaveError extends Error {
@@ -59,6 +62,19 @@ export const MIGRATIONS: readonly Migration[] = [
     character.equipment = { melee: null, ranged: null, armor: null, shield: null, ...kit.equip };
     return { ...data, character };
   },
+  // 2 → 3 (fase 6): poderes escolhidos, escolhas de nível pendentes e proteção em combate.
+  (data) => {
+    const character = { ...(data.character as Record<string, unknown>), powers: [] };
+    const combat = data.combat as Record<string, unknown> | null;
+    return {
+      ...data,
+      character,
+      pendingChoices: [],
+      combat: combat ? { ...combat, heroWard: 0 } : null,
+    };
+  },
+  // 3 → 4 (fase 7): masmorra procedural atual.
+  (data) => ({ ...data, dungeon: null }),
 ];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -109,6 +125,8 @@ function checkShape(d: Record<string, unknown>): void {
   if (!Array.isArray(c.trainedSkills)) fail('character.trainedSkills');
   if (!Array.isArray(c.raceAttributeChoices)) fail('character.raceAttributeChoices');
   if (!Array.isArray(c.inventory)) fail('character.inventory');
+  if (!Array.isArray(c.powers)) fail('character.powers');
+  if (!Array.isArray(d.pendingChoices)) fail('pendingChoices');
   if (!isObject(c.equipment)) fail('character.equipment');
   if (!isObject(d.rng) || typeof d.rng.s !== 'number') fail('rng');
   for (const key of ['adventureId', 'sceneId', 'status'] as const) {
@@ -122,6 +140,7 @@ function checkShape(d: Record<string, unknown>): void {
   }
   if (!Array.isArray(d.usedChoices)) fail('usedChoices');
   if (d.combat !== null && !isObject(d.combat)) fail('combat');
+  if (d.dungeon !== null && !(isObject(d.dungeon) && isObject(d.dungeon.scenes))) fail('dungeon');
 }
 
 /**
@@ -135,9 +154,24 @@ export function checkContent(state: GameState): string[] {
   if (!getClass(state.character.classId)) {
     problems.push(`Classe "${state.character.classId}" não existe mais.`);
   }
-  if (!getScene(state.sceneId)) problems.push(`Cena "${state.sceneId}" não existe mais.`);
+  if (!getScene(state.sceneId) && !state.dungeon?.scenes[state.sceneId])
+    problems.push(`Cena "${state.sceneId}" não existe mais.`);
+  for (const id of state.character.powers) {
+    if (!getPower(id)) problems.push(`Poder "${id}" não existe mais.`);
+  }
   for (const { itemId } of state.character.inventory) {
     if (!getItem(itemId)) problems.push(`Item "${itemId}" não existe mais.`);
+  }
+  if (state.dungeon) {
+    if (!getTheme(state.dungeon.themeId)) {
+      problems.push(`Tema de masmorra "${state.dungeon.themeId}" não existe mais.`);
+    }
+    // As cenas geradas ficam no save; confere se ainda batem com monstros, itens e tabelas.
+    const sceneProblems = validateScenes(
+      Object.values(state.dungeon.scenes),
+      state.dungeon.startSceneId,
+    );
+    problems.push(...sceneProblems.map((p) => `Masmorra salva: ${p}`));
   }
   for (const enemy of state.combat?.enemies ?? []) {
     if (!getMonster(enemy.monsterId))

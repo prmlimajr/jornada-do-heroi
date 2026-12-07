@@ -13,6 +13,7 @@ function build(overrides: Partial<CharacterBuild>): CharacterBuild {
     baseAttributes: base,
     raceAttributeChoices: [],
     trainedSkills: [],
+    powers: [],
     equipment: startingGear(getClass(overrides.classId ?? 'guerreiro') ?? getClass('guerreiro')!)
       .equipment,
     ...overrides,

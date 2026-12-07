@@ -6,13 +6,20 @@ import { Rng, createRngState } from '../core/rng';
 import { getAdventure, getScene } from '../content/scenes';
 import { evaluateAll } from '../scenes/conditions';
 import { applyEffects } from '../scenes/effects';
-import type { Choice, Outcome, Scene, SceneLookup } from '../scenes/types';
+import type { Choice, Outcome, Scene, SceneLookup, TextVariant } from '../scenes/types';
+import { startDungeon } from '../world/dungeon/enter';
 import { heroAction, requireMonster, startCombat, type CombatStatus } from '../combat/combat';
 import { combatActions, type ActionView } from '../combat/actions';
 import { formatModifier } from '../character/attributes';
 import { inventoryActions } from '../items/actions';
 import { combatLoot } from '../items/loot';
 import { isItemAction, itemAction } from '../items/use';
+import {
+  checkLevelUp,
+  isLevelUpAction,
+  levelUpActions,
+  resolveLevelUp,
+} from '../progression/levels';
 import { SKILLS } from '../character/skills';
 import type { GameEvent } from './events';
 import { SAVE_VERSION, type GameState, type PlayerAction } from './state';
@@ -38,16 +45,29 @@ export interface ChoiceView {
 /** O estado é JSON puro, então copiar via JSON é seguro e simples. */
 const deepCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+/** Procura primeiro nas cenas da masmorra gerada (lidas na hora, pois ela pode mudar). */
+function withDungeon(state: GameState, lookup: SceneLookup): SceneLookup {
+  return (id) => state.dungeon?.scenes[id] ?? lookup(id);
+}
+
 function requireScene(id: string, lookup: SceneLookup): Scene {
   const scene = lookup(id);
   if (!scene) throw new Error(`Cena desconhecida: ${id}`);
   return scene;
 }
 
+function pickText(text: string | TextVariant[], state: GameState): string {
+  if (typeof text === 'string') return text;
+  return text.find((v) => evaluateAll(v.when, state))?.text ?? '';
+}
+
 export function sceneText(scene: Scene, state: GameState): string {
-  if (typeof scene.text === 'string') return scene.text;
-  const variant = scene.text.find((v) => evaluateAll(v.when, state));
-  return variant?.text ?? '';
+  return pickText(scene.text, state);
+}
+
+/** Nome da aventura atual: o da masmorra gerada, se houver. */
+export function adventureTitle(state: GameState): string {
+  return state.dungeon?.name ?? getAdventure(state.adventureId)?.name ?? state.adventureId;
 }
 
 function enterScene(
@@ -73,15 +93,15 @@ export function newGame(
   lookup: SceneLookup = getScene,
   startSceneId?: string,
 ): StepResult {
-  const start = startSceneId ?? getAdventure(adventureId)?.startSceneId;
-  if (!start) throw new Error(`Aventura desconhecida: ${adventureId}`);
+  const adventure = getAdventure(adventureId);
+  if (!startSceneId && !adventure) throw new Error(`Aventura desconhecida: ${adventureId}`);
 
   const state: GameState = {
     version: SAVE_VERSION,
     character: deepCopy(character),
     rng: createRngState(seed),
     adventureId,
-    sceneId: start,
+    sceneId: startSceneId ?? adventure?.startSceneId ?? '',
     sceneVisits: {},
     flags: {},
     usedChoices: [],
@@ -93,10 +113,16 @@ export function newGame(
     combat: null,
     bestiary: {},
     stats: { enemiesDefeated: 0, combatsWon: 0, deathCause: null },
+    pendingChoices: [],
+    dungeon: null,
   };
   const rng = new Rng(state.rng);
   const events: GameEvent[] = [];
-  enterScene(start, state, rng, events, lookup);
+  const start =
+    !startSceneId && adventure?.procedural
+      ? startDungeon(state, rng, adventure.procedural, events)
+      : state.sceneId;
+  enterScene(start, state, rng, events, withDungeon(state, lookup));
   state.rng = rng.state;
   return { state, events };
 }
@@ -111,14 +137,16 @@ function isVisible(choice: Choice, state: GameState): boolean {
 /** Escolhas que a UI deve mostrar na cena atual. */
 export function availableChoices(state: GameState, lookup: SceneLookup = getScene): ChoiceView[] {
   if (state.status !== 'playing') return [];
-  const scene = requireScene(state.sceneId, lookup);
+  const scene = requireScene(state.sceneId, withDungeon(state, lookup));
   return scene.choices
     .filter((choice) => isVisible(choice, state))
     .map((choice) => {
       const locked = !evaluateAll(choice.requires, state);
       return {
         id: choice.id,
-        label: locked ? (choice.lockedLabel ?? choice.label) : choice.label,
+        label: locked
+          ? (choice.lockedLabel ?? pickText(choice.label, state))
+          : pickText(choice.label, state),
         locked,
         check: choice.check
           ? { ...choice.check, bonus: skillBonus(state.character, choice.check.skill) }
@@ -141,6 +169,10 @@ function resolveOutcome(
   if (outcome.combat) {
     const status = startCombat(outcome.combat, state, rng, events);
     finishCombatIfOver(status, state, rng, events, lookup);
+    return;
+  }
+  if (outcome.dungeon) {
+    enterScene(startDungeon(state, rng, outcome.dungeon, events), state, rng, events, lookup);
     return;
   }
   if (outcome.next) enterScene(outcome.next, state, rng, events, lookup);
@@ -196,7 +228,9 @@ function sceneActions(state: GameState, lookup: SceneLookup): ActionView[] {
 /** Tudo o que o jogador pode fazer agora, seja numa cena ou num combate. */
 export function availableActions(state: GameState, lookup: SceneLookup = getScene): ActionView[] {
   if (state.status !== 'playing') return [];
-  return state.combat ? combatActions(state) : sceneActions(state, lookup);
+  if (state.combat) return combatActions(state);
+  if (state.pendingChoices.length > 0) return levelUpActions(state);
+  return sceneActions(state, lookup);
 }
 
 /** Ações de inventário + escolhas/combate: tudo o que a UI pode mandar agora. */
@@ -216,6 +250,7 @@ export function step(
   const next = deepCopy(state);
   const rng = new Rng(next.rng);
   const events: GameEvent[] = [];
+  lookup = withDungeon(next, lookup);
 
   if (next.combat) {
     if (action.type === 'choose') {
@@ -228,6 +263,12 @@ export function step(
       throw new InvalidActionError((error as Error).message);
     }
     finishCombatIfOver(status, next, rng, events, lookup);
+  } else if (isLevelUpAction(action)) {
+    try {
+      resolveLevelUp(next, action, events);
+    } catch (error) {
+      throw new InvalidActionError((error as Error).message);
+    }
   } else if (isItemAction(action)) {
     try {
       itemAction(action, next, rng, events);
@@ -237,6 +278,9 @@ export function step(
   } else {
     if (action.type !== 'choose') {
       throw new InvalidActionError('Não há combate em andamento.');
+    }
+    if (next.pendingChoices.length > 0) {
+      throw new InvalidActionError('Escolha o que ganhou com o novo nível antes de seguir.');
     }
     const scene = requireScene(next.sceneId, lookup);
     const choice = scene.choices.find((c) => c.id === action.choiceId);
@@ -262,6 +306,7 @@ export function step(
     resolveOutcome(outcome, next, rng, events, lookup);
   }
 
+  checkLevelUp(next, rng, events);
   next.turn += 1;
   next.rng = rng.state;
   return { state: next, events };

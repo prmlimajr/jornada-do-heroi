@@ -1,11 +1,13 @@
+import type { AttributeId } from '../character/attributes';
 import type { Character } from '../character/types';
 import type { RngState } from '../core/rng';
 import type { Combatant, DamageType } from '../combat/types';
 import type { CombatSpec } from '../scenes/types';
 import type { EquipmentSlot } from '../items/types';
+import type { DungeonState } from '../world/dungeon/types';
 
 /** Versão do formato do GameState. Mudou o formato? Incremente e escreva uma migração (fase 4). */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 4;
 
 export type GameStatus = 'playing' | 'dead' | 'finished';
 
@@ -33,15 +35,24 @@ export interface GameState {
   /** O que o herói sabe de cada monstro: "fraco:impacto", "resiste:corte". */
   bestiary: Record<string, string[]>;
   stats: RunStats;
+  /** Escolhas de subida de nível ainda não feitas; a primeira é a da vez. */
+  pendingChoices: PendingChoice[];
+  /** Masmorra procedural atual, com as cenas geradas, ou null fora de uma. */
+  dungeon: DungeonState | null;
 }
+
+export type PendingChoice =
+  { kind: 'power'; level: number; options: string[] } | { kind: 'attribute'; level: number };
 
 export interface CombatState {
   enemies: Combatant[];
   /** Ordem de iniciativa: "hero" e ids dos inimigos. */
   order: string[];
   round: number;
-  /** +5 na Defesa até o próximo turno do herói. */
+  /** "Defender-se" ativo até o próximo turno do herói. */
   heroDefending: boolean;
+  /** Bônus de Defesa até o fim do combate (Armadura Arcana). */
+  heroWard: number;
   /** Inimigos já examinados (exame é livre, uma vez por inimigo). */
   examined: string[];
   /** Elemento atual das magias do herói. */
@@ -57,9 +68,12 @@ export interface RunStats {
 
 export type PlayerAction =
   | { type: 'choose'; choiceId: string }
-  /** `special`: Ataque Especial do guerreiro (+4 no ataque, 1 PM). */
-  | { type: 'attack'; targetId: string; weapon: 'melee' | 'ranged'; special?: boolean }
-  | { type: 'cast'; spellId: string; targetId: string }
+  /** `technique`: id de um poder de técnica (Ataque Especial, Truque Sujo...). */
+  | { type: 'attack'; targetId: string; weapon: 'melee' | 'ranged'; technique?: string }
+  /** Magias de área ignoram `targetId`. */
+  | { type: 'cast'; spellId: string; targetId?: string }
+  /** Poder ativo sem alvo: cura ou proteção. Gasta o turno. */
+  | { type: 'usePower'; powerId: string }
   /** Troca o elemento das magias (ação livre). */
   | { type: 'setElement'; element: DamageType }
   | { type: 'approach'; targetId: string }
@@ -72,4 +86,7 @@ export type PlayerAction =
   /** Equipar, guardar e largar: só fora de combate. */
   | { type: 'equip'; itemId: string }
   | { type: 'unequip'; slot: EquipmentSlot }
-  | { type: 'drop'; itemId: string };
+  | { type: 'drop'; itemId: string }
+  /** Subida de nível: escolher um dos poderes oferecidos, ou +1 num atributo. */
+  | { type: 'choosePower'; powerId: string }
+  | { type: 'raiseAttribute'; attribute: AttributeId };

@@ -81,6 +81,7 @@ describe('migrações', () => {
     const character = raw.character as Record<string, unknown>;
     delete character.inventory;
     delete character.equipment;
+    delete raw.dungeon;
     return { ...raw, version: 1 };
   };
 
@@ -90,7 +91,7 @@ describe('migrações', () => {
     version: 1,
   });
 
-  it('1 → 2: dá o kit inicial da classe, já equipado', () => {
+  it('1 → 4: dá o kit inicial da classe, já equipado, prepara os poderes e a masmorra', () => {
     const migrated = migrateState(v1());
     expect(migrated.version).toBe(SAVE_VERSION);
     expect(migrated.character.equipment).toEqual({
@@ -100,6 +101,11 @@ describe('migrações', () => {
       shield: null,
     });
     expect(migrated.character.inventory).toContainEqual({ itemId: 'pocao-de-cura', qty: 1 });
+    // 2 → 3: sem poderes escolhidos nem escolhas pendentes.
+    expect(migrated.character.powers).toEqual([]);
+    expect(migrated.pendingChoices).toEqual([]);
+    // 3 → 4: fora de masmorra procedural.
+    expect(migrated.dungeon).toBeNull();
     expect(checkContent(migrated)).toEqual([]);
   });
 

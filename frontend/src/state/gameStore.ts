@@ -47,6 +47,8 @@ interface GameStore {
   notice: Notice | null;
 
   draft: CharacterDraft;
+  /** Aventura escolhida no fim da criação: a Cripta (escrita à mão) ou masmorras geradas. */
+  adventureId: string;
   runId: string | null;
   runCreatedAt: string | null;
   game: GameState | null;
@@ -56,6 +58,7 @@ interface GameStore {
   newRun: () => void;
   cancelCreation: () => void;
   setDraft: (draft: CharacterDraft) => void;
+  setAdventure: (adventureId: string) => void;
   startGame: () => void;
   continueRun: (id: string) => Promise<void>;
   deleteRun: (id: string) => Promise<void>;
@@ -96,11 +99,15 @@ function kindOf(event: GameEvent): LogKind {
       return event.change === 'use' ? 'narration' : 'failure';
     case 'equip':
       return 'system';
+    case 'levelUp':
+    case 'power':
+      return 'reward';
     case 'combatStart':
     case 'combatEnd':
       return 'combat';
     case 'initiative':
     case 'adventureEnd':
+    case 'dungeon':
       return 'system';
   }
 }
@@ -162,6 +169,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     persistent: null,
     notice: null,
     draft: emptyDraft(),
+    adventureId: 'cripta-do-moinho',
     runId: null,
     runCreatedAt: null,
     game: null,
@@ -189,10 +197,12 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setDraft: (draft) => set({ draft }),
 
+    setAdventure: (adventureId) => set({ adventureId }),
+
     startGame: () => {
       const result = createCharacter(get().draft);
       if (!result.ok) return;
-      const { state, events } = newGame(result.character, Date.now());
+      const { state, events } = newGame(result.character, Date.now(), get().adventureId);
       const createdAt = now();
       set({
         screen: 'playing',

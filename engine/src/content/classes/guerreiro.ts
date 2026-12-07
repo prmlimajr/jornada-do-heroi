@@ -34,13 +34,5 @@ export const guerreiro: CharacterClass = {
       ],
     },
   },
-  features: [
-    {
-      level: 1,
-      id: 'ataque-especial',
-      name: 'Ataque Especial',
-      description:
-        'Ao atacar, gaste 1 PM para receber +4 no teste de ataque ou na rolagem de dano.',
-    },
-  ],
+  features: [{ level: 1, powerId: 'ataque-especial' }],
 };

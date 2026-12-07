@@ -16,7 +16,11 @@ export type Condition =
   /** A cena atual já tinha sido visitada antes. */
   | { type: 'revisit' }
   /** Tem pelo menos `qty` (padrão 1) do item no inventário. */
-  | { type: 'hasItem'; itemId: string; qty?: number };
+  | { type: 'hasItem'; itemId: string; qty?: number }
+  /** A cena já foi visitada alguma vez. */
+  | { type: 'visited'; sceneId: string }
+  /** Tem pelo menos `amount` de ouro. */
+  | { type: 'gold'; amount: number };
 
 /**
  * Efeitos: o que acontece ao entrar numa cena ou ao resolver uma escolha.
@@ -38,7 +42,9 @@ export type Effect =
   | { type: 'removeItem'; itemId: string; qty?: number }
   /** Rola uma tabela de loot (content/tables/loot.ts). */
   | { type: 'rollLoot'; table: string; times?: number }
-  | { type: 'endAdventure'; result: 'victory' | 'retreat' };
+  | { type: 'endAdventure'; result: 'victory' | 'retreat' }
+  /** Aplica `then` se todas as condições forem verdadeiras; senão, `else`. */
+  | { type: 'if'; when: Condition[]; then: Effect[]; else?: Effect[] };
 
 export interface TextVariant {
   text: string;
@@ -53,6 +59,15 @@ export interface Outcome {
   combat?: CombatSpec;
   /** Cena seguinte. Sem `next`, o herói continua na cena atual. Ignorado se houver `combat`. */
   next?: string;
+  /** Gera uma masmorra nova e entra nela (no lugar de `next`). */
+  dungeon?: DungeonSpec;
+}
+
+export interface DungeonSpec {
+  /** Tema (content/dungeons). Padrão: sorteado. */
+  theme?: string;
+  /** ND alvo. Padrão: o da masmorra atual + 1, ou o nível do herói. */
+  nd?: number;
 }
 
 export interface EncounterEnemy {
@@ -79,7 +94,8 @@ export interface CombatSpec {
 
 export interface Choice {
   id: string;
-  label: string;
+  /** Texto fixo ou variações, como o texto da cena. */
+  label: string | TextVariant[];
   /** Todas precisam ser verdadeiras para a escolha aparecer. */
   requires?: Condition[];
   /** Se presente, a escolha aparece desabilitada com este texto quando `requires` falha. */
@@ -104,7 +120,10 @@ export interface Scene {
 export interface Adventure {
   id: string;
   name: string;
+  /** Cena inicial. Ignorada em aventuras procedurais. */
   startSceneId: string;
+  /** A aventura é uma masmorra gerada na hora (world/dungeon). */
+  procedural?: DungeonSpec;
 }
 
 export type SceneLookup = (id: string) => Scene | undefined;

@@ -22,6 +22,7 @@ const hero: Character = {
   baseAttributes: { for: 3, des: 2, con: 2, int: -1, sab: 1, car: 2 },
   raceAttributeChoices: [],
   trainedSkills: ['luta', 'fortitude', 'atletismo', 'percepcao'],
+  powers: [],
   hp: 31,
   mp: 3,
   ...startingGear(getClass('guerreiro')!),

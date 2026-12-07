@@ -8,6 +8,8 @@ import {
   getClass,
   getItem,
   getRace,
+  heroPowers,
+  xpForLevel,
 } from '@jornada/engine';
 import type { Character } from '@jornada/engine';
 
@@ -23,6 +25,7 @@ interface Props {
 
 export function CharacterSheet({ character, preview = false, xp, gold, embedded = false }: Props) {
   const Frame = embedded ? 'div' : 'aside';
+  const nextXp = character ? xpForLevel(character.level + 1) : null;
   if (!character) {
     return (
       <aside className="sheet" aria-label="Ficha do personagem">
@@ -64,7 +67,10 @@ export function CharacterSheet({ character, preview = false, xp, gold, embedded 
         {xp !== undefined && (
           <>
             <dt>XP</dt>
-            <dd>{xp}</dd>
+            <dd>
+              {xp}
+              {nextXp !== null && <span className="muted"> / {nextXp}</span>}
+            </dd>
           </>
         )}
         {gold !== undefined && (
@@ -109,13 +115,11 @@ export function CharacterSheet({ character, preview = false, xp, gold, embedded 
             {t.name}
           </li>
         ))}
-        {cls?.features
-          .filter((f) => f.level <= character.level)
-          .map((f) => (
-            <li key={f.id} title={f.description}>
-              {f.name}
-            </li>
-          ))}
+        {heroPowers(character).map((p) => (
+          <li key={p.id} title={p.description}>
+            {p.name}
+          </li>
+        ))}
       </ul>
     </Frame>
   );

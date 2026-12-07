@@ -16,7 +16,6 @@ export const arcanista: CharacterClass = {
     { itemId: 'tonico-arcano' },
     { itemId: 'racao', qty: 2 },
   ],
-  spells: ['raio-arcano'],
   mpPerLevel: 6,
   skills: {
     fixed: ['misticismo', 'vontade'],
@@ -34,14 +33,5 @@ export const arcanista: CharacterClass = {
       ],
     },
   },
-  features: [
-    {
-      level: 1,
-      id: 'magias',
-      name: 'Magias',
-      description:
-        'Conjura magias gastando PM. Começa com o Raio Arcano: 2d6 de fogo, frio ou ' +
-        'eletricidade, com teste de Misticismo (Inteligência).',
-    },
-  ],
+  features: [{ level: 1, powerId: 'raio-arcano' }],
 };

@@ -1,4 +1,4 @@
-import { ATTRIBUTE_INFO, CLASSES, SKILLS } from '@jornada/engine';
+import { getPower, ATTRIBUTE_INFO, CLASSES, SKILLS } from '@jornada/engine';
 import type { StepProps } from './CharacterCreation';
 
 export function ClassStep({ draft, onChange }: StepProps) {
@@ -32,11 +32,15 @@ export function ClassStep({ draft, onChange }: StepProps) {
             </span>
             {cls.features
               .filter((f) => f.level === 1)
-              .map((feature) => (
-                <span key={feature.id} className="card-trait">
-                  <em>{feature.name}.</em> {feature.description}
-                </span>
-              ))}
+              .map((feature) => getPower(feature.powerId))
+              .map(
+                (power) =>
+                  power && (
+                    <span key={power.id} className="card-trait">
+                      <em>{power.name}.</em> {power.description}
+                    </span>
+                  ),
+              )}
           </button>
         ))}
       </div>

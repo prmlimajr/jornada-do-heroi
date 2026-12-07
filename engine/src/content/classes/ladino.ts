@@ -39,14 +39,5 @@ export const ladino: CharacterClass = {
       ],
     },
   },
-  features: [
-    {
-      level: 1,
-      id: 'ataque-furtivo',
-      name: 'Ataque Furtivo',
-      description:
-        '+1d6 de dano contra inimigos que ainda não agiram na rodada (mais lentos que você) ' +
-        'ou que estão longe e não esperam o golpe.',
-    },
-  ],
+  features: [{ level: 1, powerId: 'ataque-furtivo' }],
 };

@@ -14,6 +14,15 @@ export function getScene(id: string): Scene | undefined {
   return SCENES.get(id);
 }
 
+/** Aventura procedural: uma masmorra gerada atrás da outra, cada vez mais funda. */
+export const DUNGEON_ADVENTURE: Adventure = {
+  id: 'masmorra',
+  name: 'Masmorras aleatórias',
+  startSceneId: '',
+  procedural: {},
+};
+
 export function getAdventure(id: string): Adventure | undefined {
+  if (id === DUNGEON_ADVENTURE.id) return DUNGEON_ADVENTURE;
   return ADVENTURES.find(({ adventure }) => adventure.id === id)?.adventure;
 }

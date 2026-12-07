@@ -121,6 +121,7 @@ function buildCharacter(draft: CharacterDraft): Character {
     baseAttributes: { ...draft.baseAttributes },
     raceAttributeChoices: [...draft.raceAttributeChoices],
     trainedSkills: draftTrainedSkills(draft),
+    powers: [],
     ...startingGear(requireClass(draft.classId)),
   };
   return { name: draft.name.trim(), ...build, hp: maxHp(build), mp: maxMp(build) };

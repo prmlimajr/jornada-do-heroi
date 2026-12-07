@@ -2,27 +2,27 @@ import { defense, maxHp, skillBonus } from '../character/derive';
 import { d20, roll } from '../core/dice';
 import type { Rng } from '../core/rng';
 import { getMonster } from '../content/monsters';
-import { getSpell } from '../content/spells';
 import { capitalize, type GameEvent } from '../game/events';
 import type { CombatState, GameState, PlayerAction } from '../game/state';
 import type { CombatSpec } from '../scenes/types';
 import { useItem } from '../items/use';
+import { heroPowers, powerEffects } from '../powers/powers';
 import {
-  DEFEND_BONUS,
   RANGED_IN_MELEE_PENALTY,
-  SNEAK_ATTACK_DICE,
-  SPECIAL_ATTACK_BONUS,
-  SPECIAL_ATTACK_COST,
   adjustDamage,
-  hasFeature,
+  defendBonus,
   heroAttackBonus,
   heroDamageBonus,
   heroSpells,
+  heroTechniques,
   heroWeapon,
   isDown,
   label,
   rollDamage,
+  sneakDice,
   spellAttackBonus,
+  techniqueFits,
+  type Technique,
 } from './attack';
 import { DAMAGE_TYPE_NAMES, type Combatant, type DamageType, type Monster } from './types';
 
@@ -48,7 +48,9 @@ export function requireCombat(state: GameState): CombatState {
 
 /** Defesa do herói, com o bônus de "defender-se" quando ativo. */
 export function heroDefense(state: GameState): number {
-  return defense(state.character) + (state.combat?.heroDefending ? DEFEND_BONUS : 0);
+  const combat = state.combat;
+  const defending = combat?.heroDefending ? defendBonus(state.character) : 0;
+  return defense(state.character) + defending + (combat?.heroWard ?? 0);
 }
 
 function buildEnemies(spec: CombatSpec): Combatant[] {
@@ -98,6 +100,7 @@ export function startCombat(
     order,
     round: 1,
     heroDefending: false,
+    heroWard: 0,
     examined: [],
     spellElement: element,
     spec,
@@ -174,21 +177,24 @@ export function heroAction(
       if (action.weapon === 'melee' && target.distance !== 'perto') {
         throw new Error('Alvo longe demais para ataque corpo a corpo.');
       }
-      if (action.special) {
-        if (!hasFeature(state.character, 'ataque-especial')) {
-          throw new Error('Você não conhece o Ataque Especial.');
+      let technique: Technique | null = null;
+      if (action.technique) {
+        technique = heroTechniques(state.character).find((t) => t.id === action.technique) ?? null;
+        if (!technique) throw new Error('Você não conhece essa técnica.');
+        if (!techniqueFits(technique, action.weapon)) {
+          throw new Error('Essa técnica não serve para esta arma.');
         }
-        spendMp(state, SPECIAL_ATTACK_COST);
+        spendMp(state, technique.action.cost);
       }
-      weaponAttack(target, action.weapon, action.special === true, state, rng, events);
+      weaponAttack(target, action.weapon, technique, state, rng, events);
       break;
     }
-    case 'cast': {
-      const target = findEnemy(combat, action.targetId);
-      if (isDown(target)) throw new Error('Alvo já derrotado.');
-      castSpell(action.spellId, target, state, rng, events);
+    case 'cast':
+      castSpell(action.spellId, action.targetId, state, rng, events);
       break;
-    }
+    case 'usePower':
+      usePower(action.powerId, state, rng, events);
+      break;
     case 'approach': {
       const target = findEnemy(combat, action.targetId);
       target.distance = 'perto';
@@ -197,13 +203,17 @@ export function heroAction(
     }
     case 'retreat':
       for (const e of aliveEnemies(combat)) e.distance = 'longe';
+      if (powerEffects(state.character, 'freeRetreat').length > 0) {
+        events.push({ type: 'narration', text: 'Você recua num salto e ainda tem tempo de agir.' });
+        return 'ongoing';
+      }
       events.push({ type: 'narration', text: 'Você recua e abre distância.' });
       break;
     case 'defend':
       combat.heroDefending = true;
       events.push({
         type: 'narration',
-        text: `Você se protege (+${DEFEND_BONUS} na Defesa até seu próximo turno).`,
+        text: `Você se protege (+${defendBonus(state.character)} na Defesa até seu próximo turno).`,
       });
       break;
     case 'flee':
@@ -244,14 +254,22 @@ interface HeroHit {
   extraDice: string | null;
   damageType: DamageType;
   notes: string[];
+  /** Acerta sem depender da rolagem (Seta Infalível). */
+  autoHit?: boolean;
 }
 
 /** Resolve um ataque do herói (arma ou magia): acerto, dano, descobertas e derrota do alvo. */
-function resolveHeroHit(hitInfo: HeroHit, state: GameState, rng: Rng, events: GameEvent[]): void {
+function resolveHeroHit(
+  hitInfo: HeroHit,
+  state: GameState,
+  rng: Rng,
+  events: GameEvent[],
+): boolean {
   const { target, natural, bonus } = hitInfo;
   const monster = requireMonster(target.monsterId);
   const total = natural + bonus;
-  const hit = natural !== 1 && (natural === 20 || total >= monster.defense);
+  const hit =
+    hitInfo.autoHit === true || (natural !== 1 && (natural === 20 || total >= monster.defense));
   const crit = hit && natural >= hitInfo.critRange;
 
   let damage = 0;
@@ -305,6 +323,7 @@ function resolveHeroHit(hitInfo: HeroHit, state: GameState, rng: Rng, events: Ga
     state.stats.enemiesDefeated += 1;
     events.push({ type: 'enemyDown', name: label(target) });
   }
+  return hit;
 }
 
 /**
@@ -312,7 +331,7 @@ function resolveHeroHit(hitInfo: HeroHit, state: GameState, rng: Rng, events: Ga
  * na iniciativa, ou é o primeiro turno dele) ou está longe.
  */
 export function sneakApplies(state: GameState, target: Combatant): boolean {
-  if (!hasFeature(state.character, 'ataque-furtivo')) return false;
+  if (!sneakDice(state.character)) return false;
   if (target.distance === 'longe' || !target.hasActed) return true;
   const order = requireCombat(state).order;
   return order.indexOf('hero') < order.indexOf(target.id);
@@ -321,7 +340,7 @@ export function sneakApplies(state: GameState, target: Combatant): boolean {
 function weaponAttack(
   target: Combatant,
   kind: 'melee' | 'ranged',
-  special: boolean,
+  technique: Technique | null,
   state: GameState,
   rng: Rng,
   events: GameEvent[],
@@ -332,22 +351,23 @@ function weaponAttack(
   if (!weapon) throw new Error('Nenhuma arma à distância equipada.');
   const engaged = aliveEnemies(combat).some((e) => e.distance === 'perto');
   const penalty = kind === 'ranged' && engaged ? RANGED_IN_MELEE_PENALTY : 0;
-  const sneak = sneakApplies(state, target);
+  const sneak = sneakApplies(state, target) ? sneakDice(hero) : null;
   const notes: string[] = [];
-  if (special) notes.push(`ataque especial, ${SPECIAL_ATTACK_COST} PM`);
+  if (technique) notes.push(`${technique.name.toLowerCase()}, ${technique.action.cost} PM`);
   if (sneak) notes.push('furtivo');
+  const extraDice = [technique?.action.extraDice, sneak].filter(Boolean).join('+') || null;
 
-  resolveHeroHit(
+  const hit = resolveHeroHit(
     {
       target,
       weaponLabel: `${weapon.article} ${weapon.name}`,
       natural: d20(rng),
-      bonus: heroAttackBonus(hero, weapon) - penalty + (special ? SPECIAL_ATTACK_BONUS : 0),
+      bonus: heroAttackBonus(hero, weapon) - penalty + (technique?.action.attackBonus ?? 0),
       critRange: weapon.critRange,
       critMultiplier: weapon.critMultiplier,
       damageDice: weapon.damage,
       damageBonus: heroDamageBonus(hero, weapon),
-      extraDice: sneak ? SNEAK_ATTACK_DICE : null,
+      extraDice,
       damageType: weapon.damageType,
       notes,
     },
@@ -355,43 +375,84 @@ function weaponAttack(
     rng,
     events,
   );
+  if (hit && technique?.action.stun && !isDown(target)) {
+    target.stunned = true;
+    events.push({
+      type: 'narration',
+      text: `${capitalize(label(target))} cambaleia, atordoado, e vai perder o próximo turno.`,
+    });
+  }
 }
 
 function castSpell(
   spellId: string,
-  target: Combatant,
+  targetId: string | undefined,
   state: GameState,
   rng: Rng,
   events: GameEvent[],
 ): void {
   const combat = requireCombat(state);
-  const spell = getSpell(spellId);
-  if (!spell || !heroSpells(state.character).some((s) => s.id === spellId)) {
-    throw new Error('Você não conhece essa magia.');
-  }
+  const spell = heroSpells(state.character).find((s) => s.id === spellId);
+  if (!spell) throw new Error('Você não conhece essa magia.');
+  const targets = spell.area
+    ? aliveEnemies(combat)
+    : [findEnemy(combat, targetId ?? '')].filter((t) => !isDown(t));
+  if (targets.length === 0) throw new Error('Alvo já derrotado.');
   const element = spell.elements.includes(combat.spellElement)
     ? combat.spellElement
     : spell.elements[0]!;
   spendMp(state, spell.cost);
 
-  resolveHeroHit(
-    {
-      target,
-      weaponLabel: `um ${spell.name} de ${DAMAGE_TYPE_NAMES[element]}`,
-      natural: d20(rng),
-      bonus: spellAttackBonus(state.character, spell),
-      critRange: 20,
-      critMultiplier: 2,
-      damageDice: spell.damage,
-      damageBonus: 0,
-      extraDice: null,
-      damageType: element,
-      notes: [`${spell.cost} PM`],
-    },
-    state,
-    rng,
-    events,
-  );
+  for (const target of targets) {
+    resolveHeroHit(
+      {
+        target,
+        weaponLabel: `${spell.article} ${spell.name}${
+          spell.elements.length > 1 ? ` de ${DAMAGE_TYPE_NAMES[element]}` : ''
+        }`,
+        natural: d20(rng),
+        bonus: spellAttackBonus(state.character, spell),
+        critRange: 20,
+        critMultiplier: 2,
+        damageDice: spell.damage,
+        damageBonus: 0,
+        extraDice: null,
+        damageType: element,
+        notes: [`${spell.cost} PM`],
+        ...(spell.autoHit ? { autoHit: true } : {}),
+      },
+      state,
+      rng,
+      events,
+    );
+  }
+}
+
+/** Poder ativo sem alvo: cura ou proteção. */
+function usePower(powerId: string, state: GameState, rng: Rng, events: GameEvent[]): void {
+  const combat = requireCombat(state);
+  const hero = state.character;
+  const power = heroPowers(hero).find((p) => p.id === powerId);
+  const action = power?.action;
+  if (!power || !action || action.kind === 'technique') {
+    throw new Error('Você não conhece esse poder.');
+  }
+  spendMp(state, action.cost);
+  if (action.kind === 'heal') {
+    const max = maxHp(hero);
+    const rolled = roll(action.dice, rng).total + (action.perLevel ?? 0) * hero.level;
+    const amount = Math.min(Math.max(0, rolled), max - hero.hp);
+    hero.hp += amount;
+    events.push({ type: 'narration', text: `${power.name} (${action.cost} PM).` });
+    events.push({ type: 'heal', amount, hp: hero.hp, maxHp: max });
+    return;
+  }
+  if (combat.heroWard >= action.defense) throw new Error('A proteção já está ativa.');
+  combat.heroWard = action.defense;
+  events.push({
+    type: 'narration',
+    text: `${power.name} (${action.cost} PM): +${action.defense} na Defesa até o fim do combate.`,
+  });
 }
 
 function examine(target: Combatant, state: GameState, rng: Rng, events: GameEvent[]): void {
@@ -462,6 +523,12 @@ function runEnemyTurns(
     if (!id || id === 'hero') continue;
     const enemy = findEnemy(combat, id);
     if (isDown(enemy)) continue;
+    if (enemy.stunned) {
+      enemy.stunned = false;
+      enemy.hasActed = true;
+      events.push({ type: 'narration', text: `${capitalize(label(enemy))} ainda está atordoado.` });
+      continue;
+    }
     enemyTurn(enemy, state, rng, events);
     enemy.hasActed = true;
     if (state.status === 'dead') return 'dead';

@@ -1,36 +1,59 @@
-import { finalAttributes, requireClass, type CharacterBuild } from '../character/derive';
+import { finalAttributes, type CharacterBuild } from '../character/derive';
 import { TRAINED_BONUS } from '../character/skills';
 import { roll } from '../core/dice';
 import type { Rng } from '../core/rng';
 import { isWeapon, requireItem } from '../content/items';
 import { getSpell, type Spell } from '../content/spells';
+import { heroPowers, powerEffects, sumEffects } from '../powers/powers';
+import type { Power, PowerAction } from '../powers/types';
 import type { Article, Combatant, DamageType, Monster, Weapon } from './types';
 
 /** Penalidade em ataques à distância quando há inimigo corpo a corpo. */
 export const RANGED_IN_MELEE_PENALTY = 5;
 export const DEFEND_BONUS = 5;
-export const WEAKNESS_MULTIPLIER = 1.5;
-export const SPECIAL_ATTACK_BONUS = 4;
-export const SPECIAL_ATTACK_COST = 1;
-export const SNEAK_ATTACK_DICE = '1d6';
 
-/** Tem a habilidade de classe (já liberada pelo nível)? */
-export function hasFeature(c: CharacterBuild, featureId: string): boolean {
-  return requireClass(c.classId).features.some((f) => f.id === featureId && f.level <= c.level);
+/** Bônus de "Defender-se": +5, mais o dos poderes (Postura Defensiva). */
+export function defendBonus(c: CharacterBuild): number {
+  return DEFEND_BONUS + sumEffects(c, 'defendBonus');
+}
+export const WEAKNESS_MULTIPLIER = 1.5;
+/** Dado do Ataque Furtivo; cada efeito `sneakAttack` soma um. */
+export const SNEAK_DIE = 6;
+
+/** Dados do Ataque Furtivo do herói ("2d6"), ou null se ele não tem. */
+export function sneakDice(c: CharacterBuild): string | null {
+  const count = powerEffects(c, 'sneakAttack').length;
+  return count > 0 ? `${count}d${SNEAK_DIE}` : null;
 }
 
 export function heroSpells(c: CharacterBuild): Spell[] {
-  return (requireClass(c.classId).spells ?? []).map((id) => {
-    const spell = getSpell(id);
-    if (!spell) throw new Error(`Magia desconhecida: ${id}`);
+  return powerEffects(c, 'spell').map(({ spellId }) => {
+    const spell = getSpell(spellId);
+    if (!spell) throw new Error(`Magia desconhecida: ${spellId}`);
     return spell;
   });
 }
 
-/** Ataque mágico = ½ nível + atributo da magia + 2 se treinado na perícia da magia. */
+export type Technique = Power & { action: Extract<PowerAction, { kind: 'technique' }> };
+
+/** Técnicas de arma que o herói conhece (Ataque Especial, Truque Sujo...). */
+export function heroTechniques(c: CharacterBuild): Technique[] {
+  return heroPowers(c).filter((p): p is Technique => p.action?.kind === 'technique');
+}
+
+export function techniqueFits(t: Technique, kind: 'melee' | 'ranged'): boolean {
+  return t.action.weapon === 'any' || t.action.weapon === kind;
+}
+
+/** Ataque mágico = ½ nível + atributo da magia + 2 se treinado na perícia + poderes. */
 export function spellAttackBonus(c: CharacterBuild, spell: Spell): number {
   const trained = c.trainedSkills.includes(spell.attackSkill) ? TRAINED_BONUS : 0;
-  return Math.floor(c.level / 2) + finalAttributes(c)[spell.attackAttribute] + trained;
+  return (
+    Math.floor(c.level / 2) +
+    finalAttributes(c)[spell.attackAttribute] +
+    trained +
+    sumEffects(c, 'spellAttack')
+  );
 }
 
 /** Sem arma corpo a corpo equipada, o herói luta com os punhos. */
@@ -58,15 +81,25 @@ export function heroWeapon(c: CharacterBuild, kind: 'melee' | 'ranged'): Weapon 
   return item;
 }
 
-/** Bônus de ataque = ½ nível + atributo da arma + 2 se treinado em Luta/Pontaria. */
+const forWeapon = (weapon: Weapon) => (e: { weapon?: 'melee' | 'ranged' }) =>
+  !e.weapon || e.weapon === weapon.kind;
+
+/** Bônus de ataque = ½ nível + atributo da arma + 2 se treinado em Luta/Pontaria + poderes. */
 export function heroAttackBonus(c: CharacterBuild, weapon: Weapon): number {
   const skill = weapon.kind === 'melee' ? 'luta' : 'pontaria';
   const trained = c.trainedSkills.includes(skill) ? TRAINED_BONUS : 0;
-  return Math.floor(c.level / 2) + finalAttributes(c)[weapon.attackAttribute] + trained;
+  return (
+    Math.floor(c.level / 2) +
+    finalAttributes(c)[weapon.attackAttribute] +
+    trained +
+    sumEffects(c, 'attack', forWeapon(weapon))
+  );
 }
 
+/** Bônus de dano = atributo de dano da arma + poderes. */
 export function heroDamageBonus(c: CharacterBuild, weapon: Weapon): number {
-  return weapon.damageAttribute ? finalAttributes(c)[weapon.damageAttribute] : 0;
+  const attribute = weapon.damageAttribute ? finalAttributes(c)[weapon.damageAttribute] : 0;
+  return attribute + sumEffects(c, 'damage', forWeapon(weapon));
 }
 
 /** "1d8+3", para mostrar nas opções. */

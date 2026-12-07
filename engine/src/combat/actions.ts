@@ -2,20 +2,21 @@ import { formatModifier } from '../character/attributes';
 import { skillBonus } from '../character/derive';
 import { SKILLS } from '../character/skills';
 import type { GameState, PlayerAction } from '../game/state';
+import { maxHp } from '../character/derive';
+import { heroPowers, powerEffects } from '../powers/powers';
 import {
-  DEFEND_BONUS,
   RANGED_IN_MELEE_PENALTY,
-  SNEAK_ATTACK_DICE,
-  SPECIAL_ATTACK_BONUS,
-  SPECIAL_ATTACK_COST,
-  hasFeature,
+  defendBonus,
   heroAttackBonus,
   heroDamageText,
   heroSpells,
+  heroTechniques,
   heroWeapon,
   isDown,
   label,
+  sneakDice,
   spellAttackBonus,
+  techniqueFits,
 } from './attack';
 import { isMonsterKnown, requireCombat, requireMonster, sneakApplies } from './combat';
 import { DAMAGE_TYPE_NAMES, type Combatant } from './types';
@@ -43,7 +44,8 @@ export function combatActions(state: GameState): ActionView[] {
   const rangedBonus = ranged
     ? heroAttackBonus(hero, ranged) - (engaged ? RANGED_IN_MELEE_PENALTY : 0)
     : 0;
-  const sneak = (e: Combatant) => (sneakApplies(state, e) ? ` +${SNEAK_ATTACK_DICE} furtivo` : '');
+  const sneakText = (e: Combatant) =>
+    sneakApplies(state, e) ? ` +${sneakDice(hero) ?? ''} furtivo` : '';
 
   const views: ActionView[] = [];
   const add = (id: string, text: string, detail: string | null, action: PlayerAction) =>
@@ -55,35 +57,71 @@ export function combatActions(state: GameState): ActionView[] {
     const element = spell.elements.includes(combat.spellElement)
       ? combat.spellElement
       : spell.elements[0]!;
+    const name =
+      spell.elements.length > 1 ? `${spell.name} de ${DAMAGE_TYPE_NAMES[element]}` : spell.name;
+    const roll = spell.autoHit
+      ? 'acerta sempre'
+      : `${SKILLS[spell.attackSkill].name} ${formatModifier(spellAttackBonus(hero, spell))}`;
+    const detail = `${roll} · ${spell.damage} ${DAMAGE_TYPE_NAMES[element]} · ${spell.cost} PM`;
+    if (spell.area) {
+      add(`cast:${spell.id}`, `Lançar ${name} em todos os inimigos`, detail, {
+        type: 'cast',
+        spellId: spell.id,
+      });
+      continue;
+    }
     for (const e of alive) {
+      add(`cast:${spell.id}:${e.id}`, `Lançar ${name} contra ${label(e)}`, detail, {
+        type: 'cast',
+        spellId: spell.id,
+        targetId: e.id,
+      });
+    }
+  }
+
+  // Técnicas: corpo a corpo em quem está perto, à distância em quem está longe.
+  for (const t of heroTechniques(hero)) {
+    if (hero.mp < t.action.cost) continue;
+    for (const e of alive) {
+      const kind = e.distance === 'perto' ? 'melee' : 'ranged';
+      const weapon = kind === 'melee' ? melee : ranged;
+      if (!weapon || !techniqueFits(t, kind)) continue;
+      // `rangedBonus` já desconta a penalidade de atirar com inimigo perto.
+      const bonus = (kind === 'melee' ? meleeBonus : rangedBonus) + (t.action.attackBonus ?? 0);
+      const extra = t.action.extraDice ? ` +${t.action.extraDice}` : '';
+      const stun = t.action.stun ? ' · atordoa' : '';
       add(
-        `cast:${spell.id}:${e.id}`,
-        `Lançar ${spell.name} de ${DAMAGE_TYPE_NAMES[element]} contra ${label(e)}`,
-        `${SKILLS[spell.attackSkill].name} ${formatModifier(spellAttackBonus(hero, spell))} · ` +
-          `${spell.damage} · ${spell.cost} PM`,
-        { type: 'cast', spellId: spell.id, targetId: e.id },
+        `technique:${t.id}:${e.id}`,
+        `${t.actionLabel ?? t.name} contra ${label(e)}`,
+        `${kind === 'melee' ? 'Luta' : 'Pontaria'} ${formatModifier(bonus)}` +
+          `${kind === 'ranged' && engaged ? ' (inimigo perto)' : ''} · ` +
+          `${heroDamageText(hero, weapon)}${extra}${sneakText(e)}${stun} · ${t.action.cost} PM`,
+        { type: 'attack', targetId: e.id, weapon: kind, technique: t.id },
       );
     }
   }
 
-  // Ataque especial
-  if (hasFeature(hero, 'ataque-especial') && hero.mp >= SPECIAL_ATTACK_COST) {
-    for (const e of near) {
-      add(
-        `attack-special:${e.id}`,
-        `Ataque especial contra ${label(e)}`,
-        `Luta ${formatModifier(meleeBonus + SPECIAL_ATTACK_BONUS)} · ${heroDamageText(hero, melee)} · ` +
-          `${SPECIAL_ATTACK_COST} PM`,
-        { type: 'attack', targetId: e.id, weapon: 'melee', special: true },
-      );
-    }
+  // Poderes sem alvo: cura e proteção.
+  for (const power of heroPowers(hero)) {
+    const action = power.action;
+    if (!action || action.kind === 'technique' || hero.mp < action.cost) continue;
+    if (action.kind === 'heal' && hero.hp >= maxHp(hero)) continue;
+    if (action.kind === 'ward' && combat.heroWard >= action.defense) continue;
+    const effect =
+      action.kind === 'heal'
+        ? `cura ${action.dice}${action.perLevel ? `+${action.perLevel * hero.level}` : ''} PV`
+        : `+${action.defense} Defesa até o fim do combate`;
+    add(`power:${power.id}`, power.actionLabel ?? power.name, `${effect} · ${action.cost} PM`, {
+      type: 'usePower',
+      powerId: power.id,
+    });
   }
 
   for (const e of near) {
     add(
       `attack-melee:${e.id}`,
       `Atacar ${label(e)} com ${melee.article} ${melee.name}`,
-      `Luta ${formatModifier(meleeBonus)} · ${heroDamageText(hero, melee)}${sneak(e)}`,
+      `Luta ${formatModifier(meleeBonus)} · ${heroDamageText(hero, melee)}${sneakText(e)}`,
       { type: 'attack', targetId: e.id, weapon: 'melee' },
     );
   }
@@ -94,7 +132,7 @@ export function combatActions(state: GameState): ActionView[] {
         `attack-ranged:${e.id}`,
         `Atacar ${label(e)} com ${ranged.article} ${ranged.name}`,
         `Pontaria ${formatModifier(rangedBonus)}${engaged ? ' (inimigo perto)' : ''} · ` +
-          `${heroDamageText(hero, ranged)}${sneak(e)}`,
+          `${heroDamageText(hero, ranged)}${sneakText(e)}`,
         { type: 'attack', targetId: e.id, weapon: 'ranged' },
       );
     }
@@ -106,7 +144,7 @@ export function combatActions(state: GameState): ActionView[] {
     });
   }
   views.push(...useItemViews(state));
-  add('defend', 'Defender-se', `+${DEFEND_BONUS} na Defesa até seu próximo turno`, {
+  add('defend', 'Defender-se', `+${defendBonus(hero)} na Defesa até seu próximo turno`, {
     type: 'defend',
   });
   const toExamine = alive.filter(
@@ -136,7 +174,10 @@ export function combatActions(state: GameState): ActionView[] {
     );
   }
   if (engaged) {
-    add('retreat', 'Recuar e abrir distância', 'turno inteiro', { type: 'retreat' });
+    const free = powerEffects(hero, 'freeRetreat').length > 0;
+    add('retreat', 'Recuar e abrir distância', free ? 'ação livre' : 'turno inteiro', {
+      type: 'retreat',
+    });
   }
   if (combat.spec.canFlee !== false) {
     const flee = Math.max(skillBonus(hero, 'atletismo'), skillBonus(hero, 'acrobacia'));

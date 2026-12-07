@@ -6,18 +6,17 @@
  *   npm run sim -- --n 5000             # mais repetições
  *   npm run sim -- --heroi arcanista    # filtra heróis (guerreiro, ladino, arcanista)
  *   npm run sim -- --encontro ratos     # filtra encontros pelo nome
- *   npm run sim -- --nivel 3            # heróis de outro nível
+ *   npm run sim -- --nivel 3            # heróis de outro nível (com poderes, veja POWER_PREFERENCE)
  *   npm run sim -- --fuga 0.25          # herói foge abaixo de 25% dos PV
  *
  * No fim, simula a Cripta do Moinho inteira com os 3 combates seguidos (porão → ossuário →
  * câmara): sem descanso, descansando antes do chefe, e explorando tudo e equipando o que acha
- * (escudo do ninho, maça do ossuário). Nos combates, a política bebe poções com PV baixos.
+ * (escudo do ninho, maça do ossuário; com o diário e a prece, chega ao nível 2 antes do chefe). Nos combates, a política bebe poções com PV baixos.
  */
 import { parseArgs } from 'node:util';
+import { HEROES, makeHero as makeHeroAt, resolveLevelUps } from './heroes';
 import {
   ADVENTURES,
-  createCharacter,
-  emptyDraft,
   maxHp,
   newGame,
   step,
@@ -46,43 +45,7 @@ const RUNS = Number(values.n);
 const LEVEL = Number(values.nivel);
 const FLEE_BELOW = Number(values.fuga);
 
-/** Heróis de referência: distribuições típicas de cada classe. */
-const HEROES: Record<string, Partial<CharacterDraft>> = {
-  guerreiro: {
-    raceId: 'humano',
-    classId: 'guerreiro',
-    raceAttributeChoices: ['for', 'con', 'des'],
-    baseAttributes: { for: 3, des: 2, con: 2, int: -1, sab: 1, car: 2 },
-    classSkillChoices: ['atletismo', 'percepcao'],
-    extraSkillChoices: ['intimidacao'],
-  },
-  ladino: {
-    raceId: 'elfo',
-    classId: 'ladino',
-    baseAttributes: { for: 0, des: 4, con: 1, int: 1, sab: 1, car: 0 },
-    classSkillChoices: [
-      'furtividade',
-      'percepcao',
-      'acrobacia',
-      'atletismo',
-      'luta',
-      'intimidacao',
-    ],
-  },
-  arcanista: {
-    raceId: 'elfo',
-    classId: 'arcanista',
-    baseAttributes: { for: -1, des: 2, con: 1, int: 4, sab: 1, car: 0 },
-    classSkillChoices: ['percepcao', 'diplomacia'],
-  },
-};
-
-function makeHero(name: string, draft: Partial<CharacterDraft>): Character {
-  const result = createCharacter({ ...emptyDraft(), name, ...draft });
-  if (!result.ok) throw new Error(`${name}: ${JSON.stringify(result.errors)}`);
-  const hero = { ...result.character, level: LEVEL };
-  return { ...hero, hp: maxHp(hero) };
-}
+const makeHero = (name: string, draft: Partial<CharacterDraft>) => makeHeroAt(name, draft, LEVEL);
 
 /** Todos os combates das aventuras, com um nome legível. */
 function collectEncounters(): { name: string; spec: CombatSpec }[] {
@@ -211,6 +174,12 @@ const PATHS: Record<string, string[]> = {
     'golpear',
   ],
   'explorando e equipando o que acha': [
+    'pastor',
+    'entrar',
+    'mezanino',
+    'diario',
+    'descer',
+    'sair',
     'procurar-entrada',
     'porao',
     'lutar',
@@ -220,6 +189,7 @@ const PATHS: Record<string, string[]> = {
     'nichos',
     'ossuario',
     'amuleto',
+    'rezar',
     'equip:maca',
     'voltar',
     'sair',
@@ -249,6 +219,7 @@ function runDungeon(hero: Character, seed: number, path: string[]): GameState {
       while (state.combat) {
         state = step(state, simpleCombatPolicy(state, { fleeBelow: FLEE_BELOW })).state;
       }
+      state = resolveLevelUps(state);
     }
     if (state.status !== 'playing') break;
   }

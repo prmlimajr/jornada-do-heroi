@@ -2,6 +2,8 @@ import { parseDice } from '../core/dice';
 import { getItem } from '../content/items';
 import { getMonster } from '../content/monsters';
 import { getLootTable } from '../content/tables/loot';
+import { getTheme } from '../content/dungeons';
+import { endsAdventure } from './effects';
 import type { Condition, Effect, Outcome, Scene } from './types';
 
 /** Todos os `next` de um resultado, incluindo os de vitória/fuga de combates aninhados. */
@@ -34,8 +36,11 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     if (!getItem(itemId)) problems.push(`${where}: item "${itemId}" não existe`);
   };
 
+  const scenesRead: { sceneId: string; where: string }[] = [];
+
   const visitConditions = (conditions: readonly Condition[] | undefined, where: string) => {
     for (const c of conditions ?? []) {
+      if (c.type === 'visited') scenesRead.push({ sceneId: c.sceneId, where });
       if (c.type === 'flag') flagsRead.push({ flag: c.flag, where });
       if (c.type === 'not') visitConditions([c.condition], where);
       if (c.type === 'any') visitConditions(c.conditions, where);
@@ -43,8 +48,13 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     }
   };
 
-  const visitEffects = (effects: readonly Effect[] | undefined, where: string) => {
+  const visitEffects = (effects: readonly Effect[] | undefined, where: string): void => {
     for (const e of effects ?? []) {
+      if (e.type === 'if') {
+        visitConditions(e.when, where);
+        visitEffects(e.then, where);
+        visitEffects(e.else, where);
+      }
       if (e.type === 'setFlag') flagsSet.add(e.flag);
       if (e.type === 'addItem' || e.type === 'removeItem') checkItem(e.itemId, where);
       if (e.type === 'rollLoot' && !getLootTable(e.table)) {
@@ -70,6 +80,14 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     if (!outcome) return;
     visitEffects(outcome.effects, where);
     checkNext(outcome.next, where);
+    if (outcome.dungeon) {
+      if (outcome.next) problems.push(`${where}: "next" é ignorado quando há "dungeon"`);
+      if (outcome.combat) problems.push(`${where}: "dungeon" junto com combate`);
+      const theme = outcome.dungeon.theme;
+      if (theme !== undefined && !getTheme(theme)) {
+        problems.push(`${where}: tema de masmorra "${theme}" não existe`);
+      }
+    }
     const combat = outcome.combat;
     if (!combat) return;
     if (outcome.next) problems.push(`${where}: "next" é ignorado quando há combate`);
@@ -105,7 +123,7 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     }
     visitEffects(scene.onEnter, where);
 
-    const terminal = scene.onEnter?.some((e) => e.type === 'endAdventure') ?? false;
+    const terminal = endsAdventure(scene.onEnter);
     if (!terminal && scene.choices.length === 0) problems.push(`${where}: beco sem saída`);
     if (!terminal && !scene.choices.some((c) => !c.requires?.length && !c.once)) {
       problems.push(`${where}: precisa de ao menos uma escolha sempre disponível`);
@@ -115,6 +133,14 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     for (const choice of scene.choices) {
       const cw = `${where}, escolha ${choice.id}`;
       if (ids.has(choice.id)) problems.push(`${cw}: id repetido`);
+      if (Array.isArray(choice.label)) {
+        choice.label.forEach((v, i) => visitConditions(v.when, `${cw}, rótulo ${i}`));
+        if (choice.label.length === 0 || choice.label.at(-1)?.when?.length) {
+          problems.push(`${cw}: a última variação do rótulo deve ser sem condição`);
+        }
+      } else if (choice.label.trim() === '') {
+        problems.push(`${cw}: sem rótulo`);
+      }
       ids.add(choice.id);
       if (choice.check && !choice.failure) problems.push(`${cw}: teste sem resultado de falha`);
       visitConditions(choice.requires, cw);
@@ -125,6 +151,9 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
 
   for (const { flag, where } of flagsRead) {
     if (!flagsSet.has(flag)) problems.push(`${where}: flag "${flag}" nunca é definida`);
+  }
+  for (const { sceneId, where } of scenesRead) {
+    if (!byId.has(sceneId)) problems.push(`${where}: cena "${sceneId}" não existe`);
   }
 
   // Alcançabilidade a partir da cena inicial.
@@ -144,7 +173,7 @@ export function validateScenes(scenes: readonly Scene[], startSceneId: string): 
     if (!reached.has(id)) problems.push(`Cena ${id}: inalcançável a partir de ${startSceneId}`);
   }
 
-  if (!scenes.some((s) => s.onEnter?.some((e) => e.type === 'endAdventure'))) {
+  if (!scenes.some((s) => endsAdventure(s.onEnter))) {
     problems.push('A aventura não tem nenhuma cena final (endAdventure).');
   }
 

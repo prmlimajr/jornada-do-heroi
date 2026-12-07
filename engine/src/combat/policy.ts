@@ -2,21 +2,22 @@ import { maxHp } from '../character/derive';
 import { parseDice } from '../core/dice';
 import { isConsumable, requireItem } from '../content/items';
 import type { GameState, PlayerAction } from '../game/state';
+import { heroPowers } from '../powers/powers';
 import {
   RANGED_IN_MELEE_PENALTY,
-  SNEAK_ATTACK_DICE,
-  SPECIAL_ATTACK_BONUS,
-  SPECIAL_ATTACK_COST,
   WEAKNESS_MULTIPLIER,
-  hasFeature,
   heroAttackBonus,
   heroDamageBonus,
   heroSpells,
+  heroTechniques,
   heroWeapon,
   isDown,
+  sneakDice,
   spellAttackBonus,
+  techniqueFits,
+  type Technique,
 } from './attack';
-import { isMonsterKnown, requireCombat, requireMonster, sneakApplies } from './combat';
+import { heroDefense, isMonsterKnown, requireCombat, requireMonster, sneakApplies } from './combat';
 import type { Combatant, DamageType } from './types';
 
 function averageDice(expression: string): number {
@@ -41,12 +42,12 @@ function knownAdjust(state: GameState, target: Combatant, average: number, type:
   return result;
 }
 
-/** Dano esperado de um ataque com arma, usando só o que o herói sabe. */
+/** Dano esperado de um ataque com arma (e técnica), usando só o que o herói sabe. */
 export function expectedDamage(
   state: GameState,
   target: Combatant,
   kind: 'melee' | 'ranged',
-  special = false,
+  technique: Technique | null = null,
 ): number {
   const combat = requireCombat(state);
   const hero = state.character;
@@ -54,11 +55,21 @@ export function expectedDamage(
   if (!weapon) return 0;
   const engaged = combat.enemies.some((e) => !isDown(e) && e.distance === 'perto');
   const penalty = kind === 'ranged' && engaged ? RANGED_IN_MELEE_PENALTY : 0;
-  const bonus = heroAttackBonus(hero, weapon) - penalty + (special ? SPECIAL_ATTACK_BONUS : 0);
-  const sneak = sneakApplies(state, target) ? averageDice(SNEAK_ATTACK_DICE) : 0;
-  const average = Math.max(1, averageDice(weapon.damage) + heroDamageBonus(hero, weapon)) + sneak;
+  const bonus = heroAttackBonus(hero, weapon) - penalty + (technique?.action.attackBonus ?? 0);
+  const sneak = sneakApplies(state, target) ? averageDice(sneakDice(hero) ?? '0') : 0;
+  const extra = technique?.action.extraDice ? averageDice(technique.action.extraDice) : 0;
+  const average =
+    Math.max(1, averageDice(weapon.damage) + heroDamageBonus(hero, weapon)) + sneak + extra;
   const defense = requireMonster(target.monsterId).defense;
   return hitChance(bonus, defense) * knownAdjust(state, target, average, weapon.damageType);
+}
+
+/** Dano médio que um inimigo causa por turno (para valorizar atordoar). */
+function threat(state: GameState, enemy: Combatant): number {
+  const monster = requireMonster(enemy.monsterId);
+  const attack = monster.attacks[0];
+  if (!attack) return 0;
+  return hitChance(attack.bonus, heroDefense(state)) * averageDice(attack.damage);
 }
 
 export interface CombatPolicyOptions {
@@ -77,7 +88,7 @@ interface Candidate {
 
 /**
  * Política simples: examina cada inimigo (ação livre) e então escolhe a ação de maior dano
- * esperado, priorizando alvos de `victoryWhen`. Usa magias e o Ataque Especial quando valem
+ * esperado, priorizando alvos de `victoryWhen`. Usa magias, técnicas e poderes quando valem
  * a pena. Usada pelo simulador e, no futuro, pelo modo idle.
  */
 export function simpleCombatPolicy(
@@ -113,10 +124,25 @@ export function simpleCombatPolicy(
     if (hero.hp < maxHp(hero) * options.fleeBelow) return { type: 'flee' };
   }
 
+  // Poderes sem alvo: cura com PV baixos (antes de gastar poções), proteção no começo.
+  for (const power of heroPowers(hero)) {
+    const action = power.action;
+    if (!action || action.kind === 'technique' || hero.mp < action.cost) continue;
+    if (action.kind === 'heal' && hero.hp <= maxHp(hero) * 0.4) {
+      return { type: 'usePower', powerId: power.id };
+    }
+    const spareMp = hero.mp - action.cost >= Math.min(...heroSpells(hero).map((s) => s.cost), 1);
+    if (action.kind === 'ward' && combat.heroWard === 0 && combat.round === 1 && spareMp) {
+      return { type: 'usePower', powerId: power.id };
+    }
+  }
+
   const priority = new Set(combat.spec.victoryWhen ?? []);
+  const weightOf = (target: Combatant) =>
+    (priority.has(target.id) ? 2 : 1) * (target.hp <= 3 ? 1.2 : 1);
   const candidates: Candidate[] = [];
   for (const target of alive) {
-    const weight = (priority.has(target.id) ? 2 : 1) * (target.hp <= 3 ? 1.2 : 1);
+    const weight = weightOf(target);
     const defense = requireMonster(target.monsterId).defense;
 
     const kinds = (
@@ -128,25 +154,29 @@ export function simpleCombatPolicy(
         score: expectedDamage(state, target, kind) * weight,
       });
     }
-    if (
-      target.distance === 'perto' &&
-      hasFeature(hero, 'ataque-especial') &&
-      hero.mp >= SPECIAL_ATTACK_COST
-    ) {
-      const gain = expectedDamage(state, target, 'melee', true);
-      // Só vale gastar PM se o bônus muda bastante a chance de acerto.
+    const kind = target.distance === 'perto' ? 'melee' : 'ranged';
+    for (const t of heroTechniques(hero)) {
+      if (hero.mp < t.action.cost || !techniqueFits(t, kind) || !heroWeapon(hero, kind)) continue;
+      const damage = expectedDamage(state, target, kind, t);
+      // Atordoar vale o dano que o alvo deixaria de causar.
+      const weapon = heroWeapon(hero, kind)!;
+      const chance = hitChance(
+        heroAttackBonus(hero, weapon) + (t.action.attackBonus ?? 0),
+        defense,
+      );
+      const stun = t.action.stun ? chance * threat(state, target) : 0;
       candidates.push({
-        action: { type: 'attack', targetId: target.id, weapon: 'melee', special: true },
-        score: gain * weight * 0.9,
+        action: { type: 'attack', targetId: target.id, weapon: kind, technique: t.id },
+        // PM é recurso: a técnica precisa ganhar com folga do ataque simples.
+        score: (damage + stun) * weight * 0.85,
       });
     }
     for (const spell of heroSpells(hero)) {
-      if (hero.mp < spell.cost) continue;
+      if (hero.mp < spell.cost || spell.area) continue;
       for (const element of spell.elements) {
         const average = knownAdjust(state, target, averageDice(spell.damage), element);
-        const score =
-          hitChance(spellAttackBonus(hero, spell), defense) * average * weight -
-          (element === combat.spellElement ? 0 : 0.01);
+        const chance = spell.autoHit ? 1 : hitChance(spellAttackBonus(hero, spell), defense);
+        const score = chance * average * weight - (element === combat.spellElement ? 0 : 0.01);
         const candidate: Candidate = {
           action: { type: 'cast', spellId: spell.id, targetId: target.id },
           score,
@@ -155,6 +185,17 @@ export function simpleCombatPolicy(
         candidates.push(candidate);
       }
     }
+  }
+  // Magias de área: soma o dano esperado em todos os inimigos vivos.
+  for (const spell of heroSpells(hero)) {
+    if (hero.mp < spell.cost || !spell.area) continue;
+    const element = spell.elements[0]!;
+    const score = alive.reduce((sum, target) => {
+      const defense = requireMonster(target.monsterId).defense;
+      const average = knownAdjust(state, target, averageDice(spell.damage), element);
+      return sum + hitChance(spellAttackBonus(hero, spell), defense) * average * weightOf(target);
+    }, 0);
+    candidates.push({ action: { type: 'cast', spellId: spell.id }, score: score * 0.9 });
   }
 
   // Alvo prioritário longe e sem bom ataque à distância: avance.

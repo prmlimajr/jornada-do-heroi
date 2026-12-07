@@ -10,6 +10,8 @@ export const DAMAGE_TYPES = [
   'eletricidade',
   'acido',
   'trevas',
+  /** Energia mágica pura: quase nada resiste. */
+  'essencia',
 ] as const;
 export type DamageType = (typeof DAMAGE_TYPES)[number];
 
@@ -22,6 +24,7 @@ export const DAMAGE_TYPE_NAMES: Record<DamageType, string> = {
   eletricidade: 'eletricidade',
   acido: 'ácido',
   trevas: 'trevas',
+  essencia: 'essência',
 };
 
 /** Distância de um inimigo até o herói. */
@@ -61,6 +64,8 @@ export interface MonsterAttack {
 export interface Monster {
   id: string;
   name: string;
+  /** Plural do nome, para textos como "dois goblins arqueiros". Padrão: nome + "s". */
+  plural?: string;
   article: Article;
   description: string;
   /** Nível de desafio (0.25 = ¼). */
@@ -91,4 +96,6 @@ export interface Combatant {
   distance: Distance;
   /** Já agiu neste combate (inimigos que ainda não agiram estão desprevenidos). */
   hasActed: boolean;
+  /** Perde o próximo turno (Truque Sujo). */
+  stunned?: boolean;
 }

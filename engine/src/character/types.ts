@@ -29,11 +29,11 @@ export interface Race {
   traits: Trait[];
 }
 
+/** Poder que a classe ganha automaticamente ao chegar no nível. */
 export interface ClassFeature {
   level: number;
-  id: string;
-  name: string;
-  description: string;
+  /** Id em content/powers. */
+  powerId: string;
 }
 
 export interface CharacterClass {
@@ -47,8 +47,6 @@ export interface CharacterClass {
   proficiencies: Proficiency[];
   /** Kit inicial (ids de content/items); `equip` já vem equipado. */
   startingItems: StartingItem[];
-  /** Magias conhecidas desde o nível 1 (ids de content/spells). */
-  spells?: string[];
   mpPerLevel: number;
   skills: {
     fixed: SkillId[];
@@ -67,6 +65,8 @@ export interface Character {
   /** Atributos escolhidos para o bônus racial livre (ex.: humano). */
   raceAttributeChoices: AttributeId[];
   trainedSkills: SkillId[];
+  /** Poderes escolhidos ao subir de nível (os da classe vêm de `features`). */
+  powers: string[];
   hp: number;
   mp: number;
   inventory: ItemStack[];

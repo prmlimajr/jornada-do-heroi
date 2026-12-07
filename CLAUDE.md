@@ -18,4 +18,5 @@ Roguelike idle em texto para navegador, com regras d20 inspiradas no Tormenta20.
 - `npm test` / `npm run test:watch`: testes do engine e do frontend (Vitest)
 - `npm run typecheck`, `npm run lint`, `npm run format`
 - `npm run sim`: simulador de combate/balanceamento (veja o topo de `engine/sim/combat.ts`)
+- `npm run sim:masmorra`: atravessa masmorras geradas com uma política automática (veja o topo de `engine/sim/masmorra.ts`)
 - `npm run build`: versão estática em `frontend/dist/`

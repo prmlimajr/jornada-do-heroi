@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { getAdventure, getClass, getRace, maxHp } from '@jornada/engine';
+import { adventureTitle, getAdventure, getClass, getRace, maxHp } from '@jornada/engine';
 import type { RunSummary } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import type { RunListing } from '../storage/types';
@@ -47,7 +47,7 @@ function RunCard({ run }: { run: RunListing }) {
           {getRace(hero.raceId)?.name} · {getClass(hero.classId)?.name} · nível {hero.level}
         </p>
         <p className="run-meta">
-          {getAdventure(state.adventureId)?.name} · PV {hero.hp}/{maxHp(hero)}
+          {adventureTitle(state)} · PV {hero.hp}/{maxHp(hero)}
           {state.combat && ' · em combate!'} · salvo em {formatDate(updatedAt)}
         </p>
       </div>

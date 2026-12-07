@@ -46,6 +46,8 @@ export type GameEvent =
       targetMaxHp: number;
     }
   | { type: 'enemyDown'; name: string }
+  /** Entrou numa masmorra gerada. */
+  | { type: 'dungeon'; name: string; nd: number; depth: number }
   /** Item ganho, perdido, deixado para trás (sem espaço) ou usado. */
   | {
       type: 'item';
@@ -53,6 +55,9 @@ export type GameEvent =
       /** "a poção de cura", "2 rações de viagem". */
       item: string;
     }
+  | { type: 'levelUp'; level: number; hp: number; mp: number }
+  /** Poder novo (escolhido ou ganho com o nível). */
+  | { type: 'power'; name: string }
   /** Equipou ou guardou um item. */
   | { type: 'equip'; item: string; equipped: boolean }
   | { type: 'discovery'; text: string }
@@ -114,10 +119,16 @@ export function describeEvent(event: GameEvent): string {
     }
     case 'enemyDown':
       return `${capitalize(event.name)} está fora de combate.`;
+    case 'dungeon':
+      return `— ${event.name} (masmorra ${event.depth}, ND ${event.nd}) —`;
     case 'discovery':
       return event.text;
     case 'item':
       return ITEM_TEXT[event.change](event.item);
+    case 'levelUp':
+      return `Você chegou ao nível ${event.level}! +${event.hp} PV, +${event.mp} PM.`;
+    case 'power':
+      return `Novo poder: ${event.name}.`;
     case 'equip':
       return event.equipped ? `Você equipa ${event.item}.` : `Você guarda ${event.item}.`;
     case 'combatEnd':

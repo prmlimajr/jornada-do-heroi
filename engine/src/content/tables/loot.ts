@@ -53,6 +53,32 @@ export const LOOT_TABLES: readonly LootTable[] = [
       { weight: 5, items: [{ itemId: 'calice-de-prata' }] },
     ],
   },
+  {
+    id: 'nd-3',
+    entries: [
+      { weight: 15 },
+      { weight: 30, gold: '5d6' },
+      { weight: 20, gold: '2d6', items: [{ itemId: 'pocao-de-cura' }] },
+      { weight: 10, items: [{ itemId: 'pocao-de-cura', qty: 2 }] },
+      { weight: 8, items: [{ itemId: 'tonico-arcano' }] },
+      { weight: 7, items: [{ itemId: 'calice-de-prata' }] },
+      { weight: 5, items: [{ itemId: 'escudo-pesado' }] },
+      { weight: 5, items: [{ itemId: 'machado-de-guerra' }] },
+    ],
+  },
+  {
+    id: 'nd-alto',
+    entries: [
+      { weight: 10 },
+      { weight: 30, gold: '8d6' },
+      { weight: 20, gold: '4d6', items: [{ itemId: 'pocao-de-cura', qty: 2 }] },
+      { weight: 10, items: [{ itemId: 'tonico-arcano', qty: 2 }] },
+      { weight: 10, items: [{ itemId: 'calice-de-prata' }, { itemId: 'colar-de-prata' }] },
+      { weight: 10, items: [{ itemId: 'fragmento-runico', qty: 3 }] },
+      { weight: 5, items: [{ itemId: 'brunea' }] },
+      { weight: 5, items: [{ itemId: 'escudo-pesado' }] },
+    ],
+  },
 ];
 
 /** Tabela de cada faixa de ND: a primeira cujo `maxNd` cobre o ND do monstro. */
@@ -60,6 +86,8 @@ export const LOOT_BY_ND: readonly { maxNd: number; table: string }[] = [
   { maxNd: 0.5, table: 'nd-baixo' },
   { maxNd: 1, table: 'nd-1' },
   { maxNd: 2, table: 'nd-2' },
+  { maxNd: 3, table: 'nd-3' },
+  { maxNd: Infinity, table: 'nd-alto' },
 ];
 
 export function getLootTable(id: string): LootTable | undefined {

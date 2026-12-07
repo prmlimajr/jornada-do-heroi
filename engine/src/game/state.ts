@@ -6,9 +6,10 @@ import type { CombatSpec } from '../scenes/types';
 import type { EquipmentSlot } from '../items/types';
 import type { DungeonState } from '../world/dungeon/types';
 import type { WorldState } from '../world/types';
+import type { IdleSettings } from '../idle/types';
 
 /** Versão do formato do GameState. Mudou o formato? Incremente e escreva uma migração (fase 4). */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type GameStatus = 'playing' | 'dead' | 'finished';
 
@@ -42,6 +43,8 @@ export interface GameState {
   dungeon: DungeonState | null;
   /** Mapa-múndi (região, missões, viagem), ou null nas aventuras sem mundo. */
   world: WorldState | null;
+  /** Ajustes da auto-exploração (e se ela estava ligada, para o progresso offline). */
+  idle: IdleSettings;
 }
 
 export type PendingChoice =

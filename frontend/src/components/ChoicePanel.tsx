@@ -17,7 +17,11 @@ interface Props {
 export function ChoicePanel({ choices, onChoose }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      if (
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement ||
+        event.target instanceof HTMLSelectElement
+      ) {
         return;
       }
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;

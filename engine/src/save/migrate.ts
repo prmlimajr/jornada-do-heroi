@@ -9,6 +9,7 @@ import { findScene } from '../game/step';
 import { getRegion } from '../content/world/regions';
 import { isCityScene } from '../world/city';
 import { SAVE_VERSION, type GameState } from '../game/state';
+import { IDLE_PROFILES } from '../idle/types';
 
 export class SaveError extends Error {
   override name = 'SaveError';
@@ -79,6 +80,11 @@ export const MIGRATIONS: readonly Migration[] = [
   (data) => ({ ...data, dungeon: null }),
   // 4 → 5 (fase 8): mapa-múndi. Jornadas antigas continuam sem mundo.
   (data) => ({ ...data, world: null }),
+  // 5 → 6 (fase 9): ajustes do idle, desligado.
+  (data) => ({
+    ...data,
+    idle: { active: false, style: 'equilibrada', autoLevelUp: false, travel: false, speedMs: 700 },
+  }),
 ];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -146,6 +152,16 @@ function checkShape(d: Record<string, unknown>): void {
   if (d.combat !== null && !isObject(d.combat)) fail('combat');
   if (d.dungeon !== null && !(isObject(d.dungeon) && isObject(d.dungeon.scenes))) fail('dungeon');
   if (d.world !== null && !(isObject(d.world) && Array.isArray(d.world.quests))) fail('world');
+  const idle = d.idle;
+  if (
+    !isObject(idle) ||
+    typeof idle.active !== 'boolean' ||
+    !(typeof idle.style === 'string' && idle.style in IDLE_PROFILES) ||
+    typeof idle.autoLevelUp !== 'boolean' ||
+    typeof idle.travel !== 'boolean' ||
+    typeof idle.speedMs !== 'number'
+  )
+    fail('idle');
 }
 
 /**

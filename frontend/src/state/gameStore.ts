@@ -9,6 +9,15 @@ import {
   newProfile,
   parseBackup,
   recordEnding,
+  describeIdleReport,
+  formatDuration,
+  idleDecision,
+  idleReport,
+  offlineActions,
+  RepeatGuard,
+  runIdle,
+  setIdleSettings,
+  PAUSE_TEXT,
   step,
   summarizeRun,
 } from '@jornada/engine';
@@ -17,6 +26,7 @@ import type {
   CharacterDraft,
   GameEvent,
   GameState,
+  IdleSettings,
   LogLine,
   Profile,
   RunSummary,
@@ -31,6 +41,12 @@ import type { GameStorage, RunListing } from '../storage/types';
  */
 
 export type Screen = 'loading' | 'home' | 'creating' | 'playing';
+
+/** Resumo do progresso offline, mostrado ao voltar. */
+export interface AwayReport {
+  duration: string;
+  lines: string[];
+}
 
 export interface Notice {
   kind: 'info' | 'error';
@@ -53,6 +69,9 @@ interface GameStore {
   runCreatedAt: string | null;
   game: GameState | null;
   log: LogEntry[];
+  /** Por que a auto-exploração parou por último (some quando ela volta a rodar). */
+  idlePause: string | null;
+  awayReport: AwayReport | null;
 
   init: () => Promise<void>;
   newRun: () => void;
@@ -68,6 +87,9 @@ interface GameStore {
   exportBackup: () => Promise<Backup>;
   importBackup: (text: string) => Promise<void>;
   dismissNotice: () => void;
+  /** Liga, desliga ou ajusta a auto-exploração. */
+  setIdle: (patch: Partial<IdleSettings>) => void;
+  dismissAway: () => void;
 }
 
 const storage: GameStorage = createIndexedDbStorage();
@@ -115,6 +137,14 @@ function kindOf(event: GameEvent): LogKind {
   }
 }
 
+/** Linhas do log mantidas na memória (o save guarda menos). */
+const MAX_LOG = 400;
+const trim = (log: LogEntry[]) => (log.length > MAX_LOG ? log.slice(-MAX_LOG) : log);
+/** Com o idle rodando, grava no máximo a cada tanto (e sempre em marcos e pausas). */
+const IDLE_SAVE_EVERY_MS = 2000;
+/** Ausência (aba escondida) que vira progresso offline ao voltar. */
+const AWAY_MIN_MS = 60_000;
+
 const toLog = (events: GameEvent[]): LogEntry[] =>
   events.map((event) => ({ id: nextLogId++, kind: kindOf(event), text: describeEvent(event) }));
 
@@ -125,6 +155,11 @@ const now = () => new Date().toISOString();
 
 /** Gravações em fila, na ordem em que acontecem. */
 let saveQueue: Promise<void> = Promise.resolve();
+
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let lastIdleSave = 0;
+let idleGuard = new RepeatGuard();
+let hiddenAt: number | null = null;
 
 export const useGameStore = create<GameStore>((set, get) => {
   const fail = (error: unknown) =>
@@ -164,6 +199,82 @@ export const useGameStore = create<GameStore>((set, get) => {
     });
   }
 
+  function stopIdleLoop() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+
+  function scheduleIdle() {
+    stopIdleLoop();
+    const { game, screen } = get();
+    if (!game || screen !== 'playing' || !game.idle.active || game.status !== 'playing') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    idleTimer = setTimeout(idleTick, game.idle.speedMs);
+  }
+
+  /** Uma ação do idle: a política decide; numa pausa, desliga e explica. */
+  function idleTick() {
+    idleTimer = null;
+    const { game, log } = get();
+    if (!game || !game.idle.active || game.status !== 'playing') return;
+    const decision = idleDecision(game, game.idle);
+    const stuck = decision.kind === 'act' && idleGuard.stuck(game, decision.label);
+    if (decision.kind === 'pause' || stuck) {
+      const text = decision.kind === 'pause' ? decision.text : PAUSE_TEXT.travado;
+      set({ game: setIdleSettings(game, { active: false }), idlePause: text });
+      persist(null);
+      return;
+    }
+    const { state, events } = step(game, decision.action);
+    const echo: LogEntry = { id: nextLogId++, kind: 'choice', text: `⟳ ${decision.label}` };
+    set({ game: state, log: trim([...log, echo, ...toLog(events)]) });
+    const milestone = state.status !== 'playing' || state.sceneId !== game.sceneId;
+    if (milestone || Date.now() - lastIdleSave > IDLE_SAVE_EVERY_MS) {
+      lastIdleSave = Date.now();
+      persist(game);
+    }
+    scheduleIdle();
+  }
+
+  /** Progresso offline: o idle roda em lote, no modo seguro, pelo tempo que o jogador ficou fora. */
+  function catchUp(elapsedMs: number) {
+    const { game, log } = get();
+    if (!game || !game.idle.active || game.status !== 'playing') return;
+    const actions = offlineActions(elapsedMs);
+    if (actions <= 0) return;
+    const run = runIdle(game, game.idle, { maxActions: actions, safe: true });
+    const report = idleReport(game, run);
+    const duration = formatDuration(elapsedMs);
+    const lines = describeIdleReport(report);
+    let state = run.state;
+    if (run.stop) state = setIdleSettings(state, { active: false });
+    const summary: LogEntry[] = [
+      { id: nextLogId++, kind: 'system', text: `Enquanto você estava fora (${duration}):` },
+      ...lines.map((text): LogEntry => ({ id: nextLogId++, kind: 'reward', text })),
+    ];
+    set({
+      game: state,
+      log: trim([...log, ...toLog(run.events).slice(-60), ...summary]),
+      awayReport: { duration, lines },
+      idlePause: run.stop?.text ?? null,
+    });
+    persist(null);
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        stopIdleLoop();
+        return;
+      }
+      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (away >= AWAY_MIN_MS) catchUp(away);
+      scheduleIdle();
+    });
+  }
+
   return {
     screen: 'loading',
     runs: [],
@@ -177,6 +288,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     runCreatedAt: null,
     game: null,
     log: [],
+    idlePause: null,
+    awayReport: null,
 
     init: async () => {
       try {
@@ -214,6 +327,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         game: state,
         log: toLog(events),
         notice: null,
+        idlePause: null,
+        awayReport: null,
       });
       persist(null);
       void enqueue(async () => {
@@ -238,7 +353,11 @@ export const useGameStore = create<GameStore>((set, get) => {
           notice: restoredFromSnapshot
             ? { kind: 'info', text: 'O save estava danificado; restauramos o autosave anterior.' }
             : null,
+          idlePause: null,
+          awayReport: null,
         });
+        catchUp(Date.now() - Date.parse(record.updatedAt));
+        scheduleIdle();
       } catch (error) {
         set({
           notice: {
@@ -261,14 +380,34 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (!view || view.locked) return;
       const { state, events } = step(game, view.action);
       const echo: LogEntry = { id: nextLogId++, kind: 'choice', text: view.label };
-      set({ game: state, log: [...log, echo, ...toLog(events)] });
+      set({ game: state, log: trim([...log, echo, ...toLog(events)]) });
       persist(game);
     },
 
+    setIdle: (patch) => {
+      const { game } = get();
+      if (!game) return;
+      if (patch.active) idleGuard = new RepeatGuard();
+      set({ game: setIdleSettings(game, patch), idlePause: patch.active ? null : get().idlePause });
+      persist(null);
+      scheduleIdle();
+    },
+
+    dismissAway: () => set({ awayReport: null }),
+
     goHome: async () => {
+      stopIdleLoop();
       await saveQueue;
       await refresh();
-      set({ screen: 'home', game: null, runId: null, runCreatedAt: null, log: [] });
+      set({
+        screen: 'home',
+        game: null,
+        runId: null,
+        runCreatedAt: null,
+        log: [],
+        idlePause: null,
+        awayReport: null,
+      });
     },
 
     exportBackup: async () => {

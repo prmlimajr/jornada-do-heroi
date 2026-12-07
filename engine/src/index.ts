@@ -212,3 +212,31 @@ export {
   mergeProfiles,
 } from './save/records';
 export type { ParsedBackup } from './save/records';
+
+// Idle (fase 9)
+export { IDLE_PROFILES, IDLE_SPEEDS, defaultIdleSettings } from './idle/types';
+export type {
+  IdleDecision,
+  IdlePauseReason,
+  IdleProfile,
+  IdleSettings,
+  IdleStyle,
+} from './idle/types';
+export { idleDecision, IMPORTANT_TAG, PAUSE_TEXT } from './idle/policy';
+export {
+  IDLE_MAX_REPEATS,
+  OFFLINE_MAX_HOURS,
+  RepeatGuard,
+  OFFLINE_SECONDS_PER_ACTION,
+  describeIdleReport,
+  formatDuration,
+  idleReport,
+  offlineActions,
+  runIdle,
+} from './idle/run';
+export type { IdleReport, IdleRunOptions, IdleRunResult } from './idle/run';
+export { dungeonChoice, hurt } from './idle/dungeon';
+export type { DungeonPolicyOptions } from './idle/dungeon';
+export { POWER_PREFERENCE, levelUpAction, preferred } from './idle/powers';
+export { bestEquipUpgrade, gearGain } from './idle/gear';
+export { setIdleSettings } from './game/step';

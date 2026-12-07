@@ -27,6 +27,7 @@ import {
 import { SKILLS } from '../character/skills';
 import type { GameEvent } from './events';
 import { SAVE_VERSION, type GameState, type PlayerAction } from './state';
+import { defaultIdleSettings, type IdleSettings } from '../idle/types';
 
 export interface StepResult {
   state: GameState;
@@ -141,6 +142,7 @@ export function newGame(
     pendingChoices: [],
     dungeon: null,
     world: null,
+    idle: defaultIdleSettings(),
   };
   const rng = new Rng(state.rng);
   const events: GameEvent[] = [];
@@ -356,4 +358,9 @@ export function step(
   next.turn += 1;
   next.rng = rng.state;
   return { state: next, events };
+}
+
+/** Muda os ajustes do idle. Não é uma ação do jogo: não conta turno nem mexe no RNG. */
+export function setIdleSettings(state: GameState, patch: Partial<IdleSettings>): GameState {
+  return { ...state, idle: { ...state.idle, ...patch } };
 }

@@ -10,7 +10,8 @@ import {
   type Character,
   type CharacterDraft,
   type GameState,
-  type PlayerAction,
+  levelUpAction,
+  preferred,
 } from '../src/index';
 
 /** Heróis de referência: distribuições típicas de cada classe. */
@@ -44,71 +45,6 @@ export const HEROES: Record<string, Partial<CharacterDraft>> = {
   },
 };
 
-/** Ordem de preferência dos poderes de cada classe (o simulador escolhe o primeiro disponível). */
-const POWER_PREFERENCE: Record<string, string[]> = {
-  guerreiro: [
-    'especializacao',
-    'golpe-devastador',
-    'segundo-folego',
-    'pele-de-ferro',
-    'vigor',
-    'vigor-de-batalha',
-    'especializacao-maior',
-    'golpe-demolidor',
-    'pele-de-aco',
-    'folego-inesgotavel',
-    'investida',
-    'furia-do-veterano',
-    'inabalavel',
-    'vigor-maior',
-    'defesa-instintiva',
-    'golpe-firme',
-  ],
-  ladino: [
-    'truque-sujo',
-    'esquiva',
-    'furtivo-aprimorado',
-    'mira-afiada',
-    'vigor',
-    'precisao',
-    'recuperacao-rapida',
-    'golpe-baixo',
-    'esquiva-sobrenatural',
-    'resiliencia',
-    'lamina-envenenada',
-    'oportunista',
-    'golpe-assassino',
-    'vigor-maior',
-    'defesa-instintiva',
-    'golpe-firme',
-  ],
-  arcanista: [
-    'armadura-arcana',
-    'seta-infalivel',
-    'explosao-arcana',
-    'foco-arcano',
-    'vigor',
-    'escudo-mistico',
-    'relampago',
-    'regeneracao-mistica',
-    'bola-de-fogo',
-    'armadura-arcana-maior',
-    'lanca-de-gelo',
-    'foco-arcano-maior',
-    'reserva-mistica',
-    'reserva-mistica-maior',
-    'raio-desintegrador',
-    'chuva-de-meteoros',
-    'vigor-maior',
-    'defesa-instintiva',
-  ],
-};
-
-export const preferred = (classId: string, options: string[]): string => {
-  const order = POWER_PREFERENCE[classId] ?? [];
-  return order.find((id) => options.includes(id)) ?? options[0]!;
-};
-
 /** Herói de nível 1 levado até `level`: poder preferido a cada nível, atributo-chave no 4. */
 export function makeHero(name: string, draft: Partial<CharacterDraft>, level = 1): Character {
   const result = createCharacter({ ...emptyDraft(), name, ...draft });
@@ -126,13 +62,9 @@ export function makeHero(name: string, draft: Partial<CharacterDraft>, level = 1
 
 /** Resolve escolhas de nível pendentes (no meio da cripta) com a mesma preferência. */
 export function resolveLevelUps(state: GameState): GameState {
-  while (state.pendingChoices.length > 0 && state.status === 'playing') {
-    const pending = state.pendingChoices[0]!;
-    const action: PlayerAction =
-      pending.kind === 'power'
-        ? { type: 'choosePower', powerId: preferred(state.character.classId, pending.options) }
-        : { type: 'raiseAttribute', attribute: getClass(state.character.classId)!.keyAttribute };
+  for (let action = levelUpAction(state); action && state.status === 'playing';) {
     state = step(state, action).state;
+    action = levelUpAction(state);
   }
   return state;
 }

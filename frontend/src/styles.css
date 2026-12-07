@@ -1088,3 +1088,59 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Auto-exploração (fase 9) */
+.idle-bar {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  margin: 0.75rem 0;
+  font-size: 0.92rem;
+}
+
+.idle-bar.running {
+  border-color: var(--accent);
+}
+
+.idle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.idle-row select {
+  font: inherit;
+  padding: 0.15rem 0.3rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.idle-options {
+  margin-top: 0.4rem;
+}
+
+.idle-status {
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+}
+
+.away-panel {
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.away-panel h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.away-panel ul {
+  margin: 0 0 0.6rem;
+  padding-left: 1.2rem;
+}

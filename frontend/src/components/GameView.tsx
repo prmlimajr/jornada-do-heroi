@@ -3,6 +3,7 @@ import type { ActionView, GameState } from '@jornada/engine';
 import { useGameStore } from '../state/gameStore';
 import { ChoicePanel, type ChoiceOption } from './ChoicePanel';
 import { CombatPanel } from './CombatPanel';
+import { AwayPanel, IdleBar } from './IdlePanel';
 import { LevelUpPanel } from './LevelUpPanel';
 import { LogPanel } from './LogPanel';
 
@@ -119,9 +120,11 @@ export function GameView({ game }: { game: GameState }) {
   return (
     <>
       <p className="adventure-title">{adventureTitle(game)}</p>
+      <AwayPanel />
       <LogPanel entries={log} />
       {game.status === 'playing' ? (
         <>
+          <IdleBar game={game} />
           <CombatPanel game={game} />
           {game.pendingChoices.length > 0 && !game.combat ? (
             <LevelUpPanel game={game} onChoose={act} />
